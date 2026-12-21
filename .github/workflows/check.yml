@@ -39,7 +39,7 @@ jobs:
           enable-cache: false
       - name: Install the released Quivers runtime
         run: |
-          uv pip install 'quivers @ git+https://github.com/quivers-dev/quivers@5779580e843978c196310c2edd26d91f0152b86e' pytest ../../lm
+          uv pip install 'quivers==0.95.0' pytest ../../lm
           uv pip check
       - name: Check documentation and package inventories
         run: python -m pytest -q checks

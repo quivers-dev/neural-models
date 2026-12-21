@@ -1,0 +1,98 @@
+# Deriving a parameter context
+
+A caller must know which fields it needs in order to bind a computation's readers. A catalogue associates a local instance name with its value type. Projecting this catalogue onto the computation's declared row gives one field per requested instance, including instances used on only one branch, since QVR includes the reachable branches in its row check. Catalogue entries for other computations may remain unused. [Quivers 0.93.0, *Effects and handlers*, “Effect rows”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/effects-and-handlers.md#effect-rows).
+
+## Looking up owners
+
+A label denotes one owner within the author's catalogue, so the three meta computations below refuse a repeated label, even in the unused part of the catalogue, as well as a repeated row entry and a row entry that the catalogue lacks. The type syntax of a catalogue entry may describe a scalar, a tensor or a compound type. QVR's meta prelude represents a labelled field with `LabeledType`. The three computations walk a `Seq` by recursion, since the meta prelude gives sequences no fold or map. [Quivers 0.93.0, *The meta phase and deriving*, “The meta prelude”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#the-meta-prelude).
+
+```qvr
+meta define check_catalogue(fields : Seq[SynLabeled], seen : Seq[String]) : Unit !{refusal} =
+    case fields
+        SeqNil =>
+            return unit
+        SeqCons(LabeledType(label, ty), tail) =>
+            let repeated <- seq_contains(seen, label)
+            if repeated then
+                refuse[Unit]("duplicate catalogue field " + label)
+            else
+                check_catalogue(tail, SeqCons(label, seen))
+
+meta define find_field(key : String, fields : Seq[SynLabeled]) : SynType !{refusal} =
+    case fields
+        SeqNil =>
+            refuse[SynType]("missing catalogue field " + key)
+        SeqCons(LabeledType(label, ty), tail) =>
+            if label == key then
+                return ty
+            else
+                find_field(key, tail)
+
+meta define project_fields(keys : Seq[String], fields : Seq[SynLabeled]) : Seq[SynLabeled] !{refusal} =
+    case keys
+        SeqNil =>
+            return SeqNil
+        SeqCons(key, tail) =>
+            let repeated <- seq_contains(tail, key)
+            if repeated then
+                refuse[Seq[SynLabeled]]("duplicate row entry " + key)
+            else
+                let ty <- find_field(key, fields)
+                let rest <- project_fields(tail, fields)
+                return SeqCons(LabeledType(key, ty), rest)
+```
+
+## Constructing the context
+
+`parameter_context(entry, catalogue)` returns a closed record type whose fields follow the order of the declared row, and the empty row gives an empty record. The computation may have any input and result types expressible in the quotation language. An open row or a declaration of another kind produces a refusal. A catalogue type that refers to a static binder must remain in that binder's scope when the caller splices the result.
+
+The caller provides the catalogue and is responsible for associating each name with the appropriate reader type. The quotation of the computation contains the declared row as syntax, and its strings alone cannot establish that a catalogue type agrees with an imported instance. A generator can splice a binder that uses each field at its reader and let ordinary QVR checking verify the resulting declaration. [Quivers 0.93.0, “Splices and quoted declarations”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
+
+```qvr
+export meta define parameter_context(entry : SynDecl, catalogue : Seq[SynLabeled]) : SynType !{refusal} =
+    case entry
+        DeclComputation(_, _, _, _, RowClosed(keys), _) =>
+            let ok <- check_catalogue(catalogue, SeqNil)
+            let fields <- project_fields(keys, catalogue)
+            return TypeRecord(TypeRowClosed(fields))
+        _ =>
+            refuse[SynType]("expected a computation with a closed reader row")
+```
+
+The [score example](examples/context.qvr.md) generates and checks a computation with a two-field record. A client can bring this exported meta computation into scope with `import parameterizations.contexts as C`. In a local meta generator, `let env <- C.parameter_context(entry, catalogue)` computes the type to use in a generated declaration. An ordinary module import suffices for a declaration already marked `meta`. [Quivers 0.93.0, “Phases”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#phases).
+
+## Checking the projection
+
+The static assertion below covers five cases: (i) the empty row, which must produce the empty record; (ii) a duplicated catalogue label; (iii) a duplicated row entry; (iv) a row entry missing from the catalogue; and (v) an open effect row. Each refusal is compared with its exact message. The duplicate catalogue case uses an empty row, since a check restricted to the requested fields would not notice that ambiguity.
+
+```qvr
+meta define try_context(row : SynRow, catalogue : Seq[SynLabeled]) : Outcome[SynType] !{} =
+    let entry = DeclComputation("probe", SeqNil, SeqNil, TypeName("Int"), row, CompReturn(ValueInt(0)))
+    handle refusal with outcome_of[SynType] in
+        parameter_context(entry, catalogue)
+
+meta define refuses_context(row : SynRow, catalogue : Seq[SynLabeled], reason : String) : Bool !{} =
+    let outcome <- try_context(row, catalogue)
+    case outcome
+        Refused(message) =>
+            return message == reason
+        Produced(_) =>
+            return false
+
+meta define checks() : Bool !{} =
+    let key = LabeledType("w", TypeName("Int"))
+    let fields = SeqCons(key, SeqNil)
+    let single = SeqCons("w", SeqNil)
+    let empty <- try_context(RowClosed(SeqNil), fields)
+    let duplicate <- refuses_context(RowClosed(SeqNil), SeqCons(key, fields), "duplicate catalogue field w")
+    let alias <- refuses_context(RowClosed(SeqCons("w", single)), fields, "duplicate row entry w")
+    let absent <- refuses_context(RowClosed(single), SeqNil, "missing catalogue field w")
+    let open_row <- refuses_context(RowOpen(single, "tail"), fields, "expected a computation with a closed reader row")
+    case empty
+        Produced(TypeRecord(TypeRowClosed(SeqNil))) =>
+            return duplicate && alias && absent && open_row
+        _ =>
+            return false
+
+static assert checks()
+```

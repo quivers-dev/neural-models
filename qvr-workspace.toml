@@ -1,0 +1,9 @@
+[workspace]
+members = [
+    "packages/parameterizations",
+    "packages/neural",
+    "packages/attention",
+    "packages/reasoning",
+    "packages/transformers",
+    "packages/neural_lm",
+]

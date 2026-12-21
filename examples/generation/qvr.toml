@@ -1,0 +1,15 @@
+[package]
+name = "generation"
+version = "0.1.0"
+description = "Graph-conditioned generation with tied residual layers"
+quivers = ">=0.92.0"
+source = "src"
+modules = ["generation"]
+
+[dependencies]
+reasoning = { path = "../../packages/reasoning" }
+neural = { path = "../../packages/neural" }
+transformers = { path = "../../packages/transformers" }
+neural_lm = { path = "../../packages/neural_lm" }
+attention = { path = "../../packages/attention" }
+parameterizations = { path = "../../packages/parameterizations" }

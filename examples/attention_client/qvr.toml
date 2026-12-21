@@ -1,0 +1,10 @@
+[package]
+name = "attention_client"
+version = "0.1.0"
+description = "Two causal attention heads with three parameterizations"
+quivers = ">=0.92.0"
+source = "src"
+modules = ["attention_client", "attention_client.views"]
+
+[dependencies]
+parameterizations = { path = "../../packages/parameterizations" }

@@ -1,0 +1,56 @@
+name: Check workspace
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: "1"
+      UV_TORCH_BACKEND: cpu
+    defaults:
+      run:
+        working-directory: workspaces/neural-models
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: workspaces/neural-models
+      - name: Check out the external language model interface
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: quivers-dev/lm
+          ref: 90ee22c50db784ff2d669027fd835033df6b5019
+          path: lm
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: "0.13.10"
+          python-version: "3.14"
+          no-project: true
+          activate-environment: true
+          enable-cache: false
+      - name: Install the released Quivers runtime
+        run: |
+          uv pip install 'quivers @ git+https://github.com/quivers-dev/quivers@5779580e843978c196310c2edd26d91f0152b86e' pytest ../../lm
+          uv pip check
+      - name: Check documentation and package inventories
+        run: python -m pytest -q checks
+      - name: Check libraries and independent applications
+        run: |
+          for project in packages/* examples/*; do
+            (
+              cd "$project"
+              qvr lock
+              qvr build --offline
+              qvr test --no-cache src
+              if [ -d checks ]; then python -m pytest -q checks; fi
+            )
+          done

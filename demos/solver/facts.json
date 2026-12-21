@@ -1,0 +1,146 @@
+{
+  "nodes": [
+    {
+      "title": "Transformer_(deep_learning_architecture)",
+      "name": "Transformer",
+      "rev": 1392376268
+    },
+    {
+      "title": "ChatGPT",
+      "name": "ChatGPT",
+      "rev": 1392310969
+    },
+    {
+      "title": "Google",
+      "name": "Google",
+      "rev": 1391268231
+    },
+    {
+      "title": "Mountain_View,_California",
+      "name": "Mountain View",
+      "rev": 1391421542
+    },
+    {
+      "title": "San_Francisco_Bay_Area",
+      "name": "Bay Area",
+      "rev": 1392512758
+    },
+    {
+      "title": "San_Francisco",
+      "name": "San Francisco",
+      "rev": 1392557722
+    },
+    {
+      "title": "Golden_Gate_Bridge",
+      "name": "Golden Gate Bridge",
+      "rev": 1392380671
+    },
+    {
+      "title": "Whale_watching",
+      "name": "Whale watching",
+      "rev": 1392131935
+    }
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ]
+  ],
+  "actions": [
+    {
+      "id": 0,
+      "pair": 0,
+      "kind": "Article",
+      "section": "AI_boom_era"
+    },
+    {
+      "id": 1,
+      "pair": 1,
+      "kind": "Article",
+      "section": ""
+    },
+    {
+      "id": 2,
+      "pair": 2,
+      "kind": "Article",
+      "section": "Training"
+    },
+    {
+      "id": 3,
+      "pair": 3,
+      "kind": "Article",
+      "section": "Real_estate"
+    },
+    {
+      "id": 4,
+      "pair": 4,
+      "kind": "Article",
+      "section": ""
+    },
+    {
+      "id": 5,
+      "pair": 5,
+      "kind": "Article",
+      "section": ""
+    },
+    {
+      "id": 6,
+      "pair": 6,
+      "kind": "Article",
+      "section": ""
+    },
+    {
+      "id": 7,
+      "pair": 7,
+      "kind": "Article",
+      "section": "Usage_and_tourism"
+    },
+    {
+      "id": 8,
+      "pair": 3,
+      "kind": "Headquarters",
+      "property": "P159",
+      "statement": "Q95$4be1ada9-40cf-5d5d-7406-aa9811e020b9",
+      "target": "Q486860",
+      "rev": 2582093666
+    },
+    {
+      "id": 9,
+      "pair": 5,
+      "kind": "HasPart",
+      "property": "P527",
+      "statement": "Q213205$957b994d-4d0a-5032-9217-8fc671877e73",
+      "target": "Q62",
+      "rev": 2580171147
+    }
+  ]
+}

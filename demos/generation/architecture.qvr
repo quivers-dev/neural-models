@@ -1,0 +1,68 @@
+syntax Networks
+    sorts
+        Net : object
+        Shape : object
+    constructors
+        Hidden : -> Shape
+        Scores : -> Shape
+        Block : -> Net
+        Readout : -> Net
+        Then : Net, Net -> Net
+        Twice : Net -> Net
+
+judgment TypeOf(t : Net in, ty : Shape in, result : Shape out)
+    rule block : |- TypeOf(Block, Hidden, Hidden)
+    rule head : |- TypeOf(Readout, Hidden, Scores)
+    rule seq : TypeOf(f, a, b), TypeOf(g, b, c) |- TypeOf(Then(f, g), a, c)
+    rule repeat : TypeOf(f, a, a) |- TypeOf(Twice(f), a, a)
+
+theory Loop
+    sorts P, X
+    operations
+        step : P, X -> X
+        twice : P, X -> X
+    equations
+        unfold : twice(p,x) = step(p,step(p,x))
+
+theory Stack
+    sorts P, X
+    operations
+        step : P, X -> X
+        stack : P, P, X -> X
+    equations
+        expand : stack(p,q,x) = step(q,step(p,x))
+
+view tie : Loop -> Stack
+    P => P
+    X => X
+    step => step
+    twice(p,x) => stack(p,p,x)
+
+object Step : FinSet 2
+
+deduction Schedule : Step -> Step [start=Pair]
+    atoms span, Layer, Pair, apply
+    rule compose : span(I,K,Layer), span(K,J,Layer) |- span(I,J,Pair)
+    lexicon
+        "B" : Layer = apply
+
+interpret depth : Schedule -> Int
+    rule compose = plus
+    axiom span = one
+
+define plus(i : Int, j : Int) : Int !{} =
+    return i + j
+
+define one(symbol : String) : Int !{} =
+    return 1
+
+export define passes() : Int !{} =
+    let left = (Schedule.axiom_span[0,1,Layer]("B") : Schedule.SpanProof(0,1,Layer))
+    let right = (Schedule.axiom_span[1,2,Layer]("B") : Schedule.SpanProof(1,2,Layer))
+    let proof = (Schedule.rule_compose[0,1,2](left,right) : Schedule.SpanProof(0,2,Pair))
+    depth[0,2,Pair](proof)
+
+export define posterior(logits : Real[Fin 3, Fin 2], prior : Real[Fin 3], observed : Int) : Real[Fin 3] !{} =
+    let scores = log_softmax(logits,axis=1)
+    let joint = for i : Fin 3. log(prior[i]) + scores[i,observed]
+    return softmax(joint,axis=0)

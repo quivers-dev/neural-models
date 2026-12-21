@@ -1,0 +1,33 @@
+import parameterizations.readers as R
+import transformers.block as B
+
+instance q : R.Reader[Real[Fin 4, Fin 32, Fin 8]]
+instance key : R.Reader[Real[Fin 2, Fin 32, Fin 8]]
+instance val : R.Reader[Real[Fin 2, Fin 32, Fin 8]]
+instance out : R.Reader[Real[Fin 4, Fin 8, Fin 32]]
+instance a : R.Reader[Real[Fin 32]]
+instance b : R.Reader[Real[Fin 32]]
+instance up : R.Reader[Real[Fin 32, Fin 64]]
+instance down : R.Reader[Real[Fin 64, Fin 32]]
+
+family Stream : Type = Real[Fin 48, Fin 32]
+family Mask : Type = Bool[Fin 48, Fin 48]
+
+define step(mask : Mask, x : Stream) : Stream !{q,key,val,out,a,b,up,down} =
+    let queries <- perform q.ask()
+    let keys <- perform key.ask()
+    let values <- perform val.ask()
+    let output <- perform out.ask()
+    let attention_gain <- perform a.ask()
+    let mlp_gain <- perform b.ask()
+    let expand <- perform up.ask()
+    let project <- perform down.ask()
+    let assignment = [0,0,1,1]
+    B.decode[48,32,8,8,4,2,64](x,queries,keys,values,output,assignment,mask,attention_gain,mlp_gain,expand,project)
+
+meta define expose(fields : Seq[SynLabeled]) : SynDecl !{} =
+    let weights = TypeRecord(TypeRowClosed(fields))
+    let args = SeqCons(Param("w", weights), SeqNil)
+    return DeclComputation("context", SeqNil, args, weights, RowClosed(SeqNil), CompReturn(ValueVar("w")))
+
+$expose(declared_payloads(step, R.Reader))

@@ -1,0 +1,76 @@
+import attention as A
+import attention.cache as Cache
+import attention.positions as Pos
+import neural.normalization as N
+import neural_lm.next as LM
+import transformers.block as B
+import transformers.depth as Depth
+
+export family Rows : Type = Real[Fin 12, Fin 32]
+export family Mask : Type = Bool[Fin 12, Fin 12]
+family Row : Type = Real[Fin 1, Fin 32]
+family Gain : Type = Real[Fin 32]
+family Keys : Type = Real[Fin 2, Fin 32, Fin 8]
+family Heads : Type = Int[Fin 4]
+export family Memory : Type = Real[Fin 9, Fin 32]
+export family Block : Type = {q : Real[Fin 4, Fin 32, Fin 8], key : Keys, val : Keys, out : Real[Fin 4, Fin 8, Fin 32], a : Gain, b : Gain, up : Real[Fin 32, Fin 64], down : Real[Fin 64, Fin 32]}
+export family Head : Type = {gain : Gain, word : Real[Fin 32, Fin 512], pointer : Real[Fin 32, Fin 32]}
+
+export define prefix(ids : Int[Fin 12], token : Real[Fin 512,Fin 32], position : Rows) : {x : Rows, graph : Memory, mask : Mask} !{} =
+    let embedding <- LM.embed[12,512,32](ids,token)
+    let x = embedding + position
+    let valid = for i : Fin 12. ids[i] != 0
+    let all = for i : Fin 12. true
+    let segment = for i : Fin 12. 0
+    let index = for i : Fin 12. i
+    let mask <- A.visibility[12,12](all,valid,segment,segment,index,index,true)
+    return {x=x,graph=for i : Fin 9. x[i],mask=mask}
+
+export define project(row : Row, graph : Memory, head : Head) : {word : Real[Fin 512], copy : Real[Fin 9]} !{} =
+    let z <- N.rms[1,32](row,head.gain)
+    let words <- LM.readout[1,32,512](z,head.word)
+    let pointer = matmul(matmul(z,head.pointer),transpose(graph))
+    return {word=words[0],copy=pointer[0]}
+
+export define regroup[g : Nat](x : Rows, mask : Mask, w : Block, source : Int[Fin g], assignment : Heads) : Rows !{} =
+    let keys = for i : Fin g. w.key[source[i]]
+    let values = for i : Fin g. w.val[source[i]]
+    B.decode[12,32,8,8,4,g,64](x,w.q,keys,values,w.out,assignment,mask,w.a,w.b,w.up,w.down)
+
+family Plane : Type = Real[Fin 12, Fin 8]
+
+define rotate(x : Plane, positions : Int[Fin 12]) : Plane !{} =
+    let pairs = for i : Fin 12, j : Fin 4. [x[i,2*j], x[i,2*j+1]]
+    let r <- Pos.rotate[12,4](pairs,positions,[1.0,0.1,0.01,0.001])
+    return for i : Fin 12. [r[i,0,0],r[i,0,1],r[i,1,0],r[i,1,1],r[i,2,0],r[i,2,1],r[i,3,0],r[i,3,1]]
+
+export define rotary(x : Rows, mask : Mask, w : Block, positions : Int[Fin 12]) : Rows !{} =
+    let z <- N.rms[12,32](x,w.a)
+    let q = matmul(z,w.q)
+    let k = matmul(z,w.key)
+    let v = matmul(z,w.val)
+    let heads = [0,1,2,3]
+    let banks = [0,1]
+    let qs <- traverse(heads,i -> rotate(q[i],positions))
+    let ks <- traverse(banks,i -> rotate(k[i],positions))
+    B.from_banks[12,12,32,8,8,4,2,64](x,qs,ks,v,w.out,[0,0,1,1],mask,w.b,w.up,w.down)
+
+family PolicyInput : Type = {mask : Mask, weights : Block}
+
+define advance(p : PolicyInput, x : Rows) : Rows !{} =
+    regroup[2](x,p.mask,p.weights,[0,1],[0,0,1,1])
+
+export define adaptive(x : Rows, mask : Mask, w : Block, graph : Memory, head : Head, threshold : Real, cap : Int) : {state : Rows, steps : Int, finished : Bool} !{} =
+    let p : PolicyInput = {mask=mask,weights=w}
+    Depth.adaptive[PolicyInput,Rows](advance,done,p,cap,x)
+where
+    define done(state : Rows) : Bool !{} =
+        let scores <- project([state[11]],graph,head)
+        let p = softmax([scores.copy[1],scores.copy[2]],axis=0)
+        return p[0] >= threshold || p[1] >= threshold
+
+export define start[size : Nat](revision : Int) : Cache.Banks[size,2,8,8] !{} =
+    Cache.empty_banks[size,2,8,8](revision)
+
+export define append[size : Nat](state : Cache.Banks[size,2,8,8], revision : Int, x : Row, w : Block, pos : Int, evict : Bool) : {state : Cache.Banks[size,2,8,8], accepted : Bool, output : Row} !{} =
+    B.step[size,32,8,8,4,2,64](state,revision,x,w.q,w.key,w.val,w.out,[0,0,1,1],pos,0,true,evict,w.a,w.b,w.up,w.down)

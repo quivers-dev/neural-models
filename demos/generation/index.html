@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>A tour of QVR for language model developers · Quivers</title>
+    <link rel="icon" href="quivers-mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tour.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="https://quivers.dev/"
+        ><img alt="" width="47" height="32" src="quivers-mark.svg" />Quivers</a
+      >
+      <nav aria-label="Tour">
+        <a href="#story">Start</a><a href="#decoder">Transformer</a> <a href="#control">Control</a
+        ><a href="#learn">Learning</a><a href="#workbench">Try it</a>
+      </nav>
+    </header>
+    <main>
+      <div class="lead">
+        <h1>A tour of QVR <span>for language model developers</span></h1>
+        <p>
+          Suppose we tell a language model who <em>developed</em> C. What, if anything, have we told
+          it about who <em>designed</em> C?
+        </p>
+      </div>
+      <figure id="parallel" aria-label="Two Wikidata statements relating C to Dennis Ritchie">
+        <div id="edge-drawing">
+          <div class="entity">
+            <b>C</b><a href="https://www.wikidata.org/wiki/Q15777">Q15777</a>
+          </div>
+          <div class="relations">
+            <label><input type="checkbox" id="keep-designer" checked />designed by</label>
+            <label><input type="checkbox" id="keep-developer" checked />developed by</label>
+            <svg
+              class="branches"
+              viewBox="0 0 320 120"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <g>
+                <path d="M151 1C151 20 80 10 80 37 M80 83C80 103 136 94 136 114" />
+                <path class="tip" d="M131 111h10l-5 8z" />
+              </g>
+              <g>
+                <path d="M169 1C169 20 240 10 240 37 M240 83C240 103 184 94 184 114" />
+                <path class="tip" d="M179 111h10l-5 8z" />
+              </g>
+            </svg>
+          </div>
+          <div class="entity"><b>Dennis M. Ritchie</b><a id="ritchie-id"></a></div>
+        </div>
+        <figcaption>
+          Withhold either statement. <span id="edge-reading" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <button type="button" id="show-data" aria-haspopup="dialog" aria-controls="data-notes">
+        Which data are we using?
+      </button>
+      <dialog id="data-notes" aria-labelledby="data-title">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 id="data-title">Which data are we using?</h2>
+            <form method="dialog">
+              <button type="submit" autofocus aria-label="Close data notes">Close</button>
+            </form>
+          </div>
+          <p id="coverage"></p>
+          <p>
+            Subjects meet a direct Wikidata criterion for a programming language or have an
+            associated programming paradigm and a matching name. The
+            <a href="graph.json">graph</a> includes revision links for individual statements and
+            hyperlinks. A link from one article to another establishes only that the first links to
+            the second. Run <code>python collect.py --refresh</code> with an empty cache to build a
+            new snapshot using the <a href="collect.py">collector</a>. An updated snapshot may yield
+            different results.
+          </p>
+          <p>
+            Article links and titles from the <a id="index">English Wikipedia contributors</a> are
+            available under
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The
+            <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata statements</a> are
+            CC0.
+          </p>
+        </div>
+      </dialog>
+      <div class="opening">
+        <p>
+          Wikidata records both relations between the same two entities. If we were to represent the
+          graph by a set of pairs, removing one relation would leave us with exactly the pair we
+          started with. Which sentence should the model still be able to generate?
+        </p>
+        <p>
+          We’ll build two models in Quivers (QVR). In the <a href="#story">first</a>, we’ll use
+          types to specify the shapes of tensors and an effect handler to share parameters across
+          passes. In the <a href="#decoder">second</a>, we’ll see how the very same program can
+          <a href="#control">run in a loop or explore two alternatives</a>. We’ll derive a parameter
+          record from the requests a transformer makes and use a theory to specify what counts as
+          evidence for a claim. Finally, we’ll <a href="#workbench">change the graph</a> and trace
+          the effect of that change through the program, one token at a time.
+        </p>
+      </div>
+      <noscript
+        >This tour uses JavaScript to generate text in your browser.
+        <a href="generation.txt">Read the QVR program</a>.</noscript
+      >
+      <p role="alert" id="error" hidden></p>
+      <article id="story">
+        <figure id="model" aria-label="Generate a paragraph about the programming language C">
+          <div class="toolbar">
+            <span id="condition"></span
+            ><button id="again" class="action" disabled>Generate again</button>
+          </div>
+          <div id="sample" class="passage" aria-live="polite">Loading the model…</div>
+          <div id="illustration"></div>
+          <figcaption id="caption"></figcaption>
+        </figure>
+        <div id="lessons">
+          <section data-step="predict">
+            <h2>What comes after <em>C was</em>?</h2>
+            <p>
+              How much more probable is <em>developed</em> than <em>designed</em>? Select an
+              underlined word to see the alternatives the model considered.
+            </p>
+            <p>
+              In QVR, we can specify the number of coordinates in the vector representing
+              <em>C was</em> as part of its type. Select a name in the code to see its definition.
+              Move over a name to find its value in the figure.
+            </p>
+            <details class="aside">
+              <summary>Which operations are we importing?</summary>
+              <p>
+                The first decoder uses six packages. We’ll call the language model’s readout
+                <code>L.readout</code> and use the same operation from <code>attention</code> to
+                normalize two different sets of scores. The last two imports will let us check a
+                claim after generating it.
+              </p>
+              <pre data-code="imports"></pre>
+            </details>
+            <pre data-code="types"></pre>
+            <p>
+              Read the type of <code>Output</code> from left to right. It maps a 16-dimensional
+              state to a row with a score for each of 64 possible words. We’ll start at the end of
+              <code>predict</code> and work back to the inputs that determine this row.
+            </p>
+            <pre data-code="predict"></pre>
+            <details class="aside">
+              <summary>What can we inspect after a prediction?</summary>
+              <p>
+                We return a record. A caller that only needs the next word can read
+                <code>probabilities</code>. To draw the figure, we also need the unnormalized
+                scores, the state, the gate and the attention weights. Here’s where they enter the
+                interface.
+              </p>
+              <pre data-code="signature"></pre>
+            </details>
+            <p>
+              <code>Fin 16</code> indexes the columns of a single row. Given this row,
+              <code>L.readout</code> computes 64 scores, one per vocabulary position, and
+              <code>A.weights</code> converts the scores for the allowed words to probabilities. We
+              sample a word and use it to predict the next one.
+            </p>
+            <p>
+              We train on two hand-written descriptions per relation, giving more weight to frequent
+              relations. The generator copies names and dates, using a grammar to restrict which
+              words may intervene. For instance, either <em>designed</em> or
+              <em>developed</em> forces <em>by</em>.
+            </p>
+          </section>
+          <section data-step="attend">
+            <h2>What if we tell it who designed C?</h2>
+            <p>
+              Wikidata lists Dennis M. Ritchie as both a <a id="designer">designer</a> and a
+              <a id="developer">developer</a> of C. Thus, we can change the relation while holding
+              both names fixed.
+            </p>
+            <p>
+              To do this, we give the decoder a vector for the relation, scaled by a learned number
+              between zero and one—the <em>gate</em>. Switching from <em>Designer</em> to
+              <em>Developer</em> changes a single word in the initial sample.
+            </p>
+            <pre data-code="gate"></pre>
+            <p>
+              After <em>C was</em>, the probability of <em>designed</em> rises from
+              <span id="plain-p"></span> with the gate off to <span id="gated-p"></span> with the
+              designer relation. Even with the gate off, the grammar still restricts us to phrases
+              that take the same kind of argument.
+            </p>
+            <p>
+              We adapt the gate from Zhao et al.’s
+              <a href="https://arxiv.org/pdf/2610.34866#page=6">UniGFM-RAG</a>, wherein it scales a
+              graph representation preceding a retrieved passage in a question answering task. Here
+              we use one relation per sentence.
+            </p>
+          </section>
+          <section data-step="history">
+            <h2>Which words matter?</h2>
+            <p>
+              The decoder adds the scaled relation vector to a representation of the preceding
+              words. To construct this representation, we look up vectors for the last three tokens
+              and take a weighted average.
+            </p>
+            <p>
+              To determine the weights, we take the dot product of the first row, representing the
+              most recent token, with each row, including itself. Each row has 16 coordinates, so we
+              divide each score by √16 = 4.
+            </p>
+            <pre data-code="mask"></pre>
+            <p>
+              We can now fill in the beginning of <code>predict</code>. The three tables distinguish
+              the most recent word from the two preceding it. We look up one row of each and apply
+              <code>attend</code> to the result. Multiplying by the same three rows gives us the
+              vector to which we added the hint.
+            </p>
+            <pre data-code="rows"></pre>
+            <p>
+              This is the scaled dot-product attention of
+              <a
+                href="https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=4"
+                >Vaswani et al. (2017, §3.2.1)</a
+              >, with a single query and with each row serving as both a key and a value. We use
+              <code>A.weights</code> to normalize both sets of scores. All three token positions are
+              visible, though only the words allowed by the grammar can receive positive
+              probability.
+            </p>
+          </section>
+          <section data-step="repeat">
+            <h2>What changes on a second pass?</h2>
+            <p>
+              At each pass, the decoder multiplies its input by a learned matrix, sets negative
+              entries of the result to zero, and adds the result to the input. How do we ensure that
+              both passes use the same matrix?
+            </p>
+            <pre data-code="read"></pre>
+            <p>
+              In QVR we request the weights as an <em>effect</em>, binding the result to
+              <code>w</code> with <code>&lt;-</code>. The handler <code>R.reading</code> answers
+              each request with the same matrix, while <code>D.repeat</code> feeds the result of
+              each pass to the next. We can thus change the number of passes without adding
+              parameters.
+            </p>
+            <pre data-code="repeat"></pre>
+            <p>
+              Change the number of passes. The last line shows the call to <code>loop</code> with
+              your value substituted for <code>passes</code>. How does the change affect the
+              sentence about the year?
+            </p>
+            <p>
+              We trained with two passes. Stopping after one thus tells us what changes if we
+              interrupt the computation. The transformation we repeat here is just a residual
+              update. <a href="#tied">What if we repeat an entire attention block?</a>
+            </p>
+            <details class="aside">
+              <summary>How can we tell whether the handler was used twice?</summary>
+              <p>
+                Set the matrix to the identity and the input to a row of ones. A pass doubles each
+                entry. The two assertions distinguish applying the same step twice from returning
+                the first result twice.
+              </p>
+              <pre data-code="testLoop"></pre>
+            </details>
+            <details class="aside">
+              <summary>What would we write if we knew the depth in advance?</summary>
+              <p>
+                For precisely two passes we can write both calls to <code>update</code>. This gives
+                us a check on the interpretation of <code>repeat</code>. We start from the vectors,
+                including the gated hint, and return the scores.
+              </p>
+              <pre data-code="unroll"></pre>
+              <p>
+                To compare probabilities as well, we have to apply the same vocabulary restriction.
+              </p>
+              <pre data-code="normalized"></pre>
+            </details>
+          </section>
+          <section data-step="check">
+            <h2>Which sentence can we support?</h2>
+            <p>
+              Suppose the model generates <em>developed</em> when asked to describe the designer of
+              C. The sentence may still be supported. To find out, we need to check the relation the
+              model <em>expressed</em>.
+            </p>
+            <p>
+              The first three arguments describe a claim. The next three describe a candidate
+              witness. We keep the identifier of this particular edge so that a reader can follow
+              the citation even if two edges agree on all three fields.
+            </p>
+            <pre data-code="claim"></pre>
+            <p>
+              The local computation introduced by <code>where</code> can see that identifier. Only
+              the comparison of source, target and property determines whether to return it as
+              evidence.
+            </p>
+            <pre data-code="check"></pre>
+            <details class="aside">
+              <summary>What would count as a counterexample?</summary>
+              <p>
+                Keep the endpoints and change the property to an article link. Then put the property
+                back and reverse the endpoints. The last two assertions check that both changes
+                invalidate the witness.
+              </p>
+              <pre data-code="testClaim"></pre>
+            </details>
+            <p>
+              Two sequences of words can express the same claim. We thus distinguish (i) the log
+              probability of a particular sequence, or <em>trace</em>, and (ii) the number of
+              distinct claims supported by the graph.
+            </p>
+            <p>
+              Of five samples, we keep the first with the highest count, dropping unsupported claims
+              and repetitions. Select a paragraph number to inspect the sample before this last
+              step.
+            </p>
+            <p>
+              <a href="https://arxiv.org/pdf/2612.09093v2#page=5"
+                >Chistova, Sochenkov, and Smirnov</a
+              >
+              use a learned model to score coverage. As their
+              <a href="https://arxiv.org/pdf/2612.09093v2#page=15">Figure 7</a> illustrates, high
+              coverage can coexist with a reversal of the relation. The grammar here lets us check
+              its direction exactly.
+            </p>
+            <p>
+              This check only establishes that the selected graph contains the claim. Wikidata
+              itself may be incomplete or incorrect.
+            </p>
+          </section>
+        </div>
+      </article>
+      <div class="opening">
+        <p id="runtime"></p>
+        <details class="aside">
+          <summary>Run the first decoder locally</summary>
+          <p>
+            From the neural models workspace with Quivers installed, run the following commands.
+            Open <code>http://127.0.0.1:8735/</code> to compare a generated word with the native QVR
+            result.
+          </p>
+          <pre class="shell">
+cd examples/generation
+qvr lock
+qvr fetch
+qvr build --offline
+qvr test --no-cache src
+python -m pytest -q checks
+cd ../../demos/generation
+python serve.py</pre
+          >
+          <p>
+            For static hosting, serve the contents of this directory over HTTP. The
+            <a href="model.js">browser decoder</a> reads the same
+            <a href="weights.json">weights</a> as the local runner. Run
+            <code>python train.py</code> to refit the weights and
+            <code>node tests/test_model.mjs</code> to check the generator. The static site reads a
+            <a href="generation.txt">copy of the client</a>. After editing the client, refresh that
+            copy with
+            <code>cp ../../examples/generation/src/generation.qvr.md generation.txt</code>.
+          </p>
+          <p>
+            The <a href="train.py">training script</a> assigns the two descriptions of each relation
+            weights of 0.72 and 0.28. It scales their contribution by the square root of one plus
+            the relation count. We compute next-word cross-entropy with the relation present (80%
+            weight) and absent (20%), and train for 24 full-batch Adam updates in PyTorch. This
+            demonstration measures behavior on the graph used to construct the examples. It does not
+            estimate accuracy on new data.
+          </p>
+        </details>
+      </div>
+      <section id="lab">
+        <h2>What if we remove a fact?</h2>
+        <p>
+          Uncheck <em>designed by Dennis M. Ritchie</em>. Can the model still mention him? Choose
+          <em>developed by Dennis M. Ritchie</em>, then select the sentence to inspect its evidence.
+        </p>
+        <div class="controls">
+          <label
+            >Subject
+            <select id="subject"></select
+          ></label>
+          <label
+            >Decoder
+            <select id="mode">
+              <option value="plain">Without relation</option>
+              <option value="graph">With relation</option>
+              <option value="checked" selected>With relation and check</option>
+            </select></label
+          >
+          <label
+            >Passes
+            <select id="depth">
+              <option>1</option>
+              <option selected>2</option>
+            </select></label
+          >
+          <button id="resample" class="action">Generate again</button>
+        </div>
+        <div class="experiment">
+          <div>
+            <div id="output" class="passage" aria-live="polite"></div>
+            <div id="citation"></div>
+            <div id="native" hidden>
+              <button id="verify" class="action">Run this step in QVR</button>
+              <p id="result" role="status"></p>
+            </div>
+            <details id="all">
+              <summary>Compare the five samples</summary>
+              <div id="drafts"></div>
+            </details>
+          </div>
+          <div id="evidence">
+            <h3 id="facts"></h3>
+            <p id="hint">
+              Choose a relation to put it first. Uncheck a row to withhold it. The generator selects
+              up to three distinct relations, preferring different targets.
+            </p>
+            <div id="edges" role="group" aria-labelledby="facts" aria-describedby="hint"></div>
+            <div class="toolbar">
+              <button id="none">Withhold all</button><button id="restore">Restore all</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <p id="advance-error" role="alert" hidden>
+        The second decoder could not be loaded. Check the model files and reload the page.
+      </p>
+      <article id="decoder">
+        <h2>Which fact comes first?</h2>
+        <p>
+          There’s a sense in which we’ve made the first model’s job too easy. If we ask it to
+          describe the designer of C, we’ve already made a decision that a model writing the first
+          sentence of a Wikipedia article would have to make. Why mention the designer at all?
+        </p>
+        <p>
+          Suppose we give a second model just the two statements we started with. It can choose
+          either statement, generate a sequence of words, and copy the name at the end of the chosen
+          edge. Try taking away the statement it uses first.
+        </p>
+        <figure class="plate" id="plan-figure">
+          <div id="parallel-choice"></div>
+          <div class="passage" id="plan-output" aria-live="polite"></div>
+          <figcaption id="planning"></figcaption>
+        </figure>
+        <p>
+          We’ll use a transformer for both decisions. We’ll work backwards from the first target it
+          copies to the positions it attended to, then ask what it would mean to check the resulting
+          claim. For the next few experiments, we’ll restore both statements.
+        </p>
+        <section id="represent">
+          <h2>What does the model know about Ritchie?</h2>
+          <p>
+            Very little. The model gets a position for the subject and up to eight for outgoing
+            edges. At each occupied edge position it sees the <em>property</em>. The name is
+            available to the program that renders the sentence. It never enters the transformer.
+          </p>
+          <details class="aside">
+            <summary>Which parts of the first program can we keep?</summary>
+            <p>
+              We still need readers, attention, next-symbol scoring and evidence checks. The new
+              operations normalize a stream and evaluate an entire transformer block. We’ll call the
+              package for next-symbol scores <code>LM</code> in this file.
+            </p>
+            <pre data-excerpt="imports"></pre>
+          </details>
+          <pre data-excerpt="shape"></pre>
+          <p>
+            If we exchange just the names of two developers, the model receives exactly the same
+            input. But what happens if we exchange the positions of the <em>designed by</em> and
+            <em>developed by</em> edges, holding the name fixed?
+          </p>
+          <figure class="plate" id="slot-figure">
+            <div id="slots"></div>
+            <button id="exchange">Exchange the two edges</button>
+            <figcaption id="slot-caption"></figcaption>
+          </figure>
+          <p>
+            Select a position to see what the model can copy from it. To see what changes, look at
+            the first two positions after the subject.
+          </p>
+          <p>
+            In QVR, <code>Fin 9</code> is the type of indices into the graph prefix. The entire
+            input has room for 48 positions. We use a comprehension to project out the nine rows the
+            copy operation can refer to.
+          </p>
+          <pre data-excerpt="embed"></pre>
+        </section>
+        <section id="causal">
+          <h2>Can the model read its own answer?</h2>
+          <p>
+            When we train a decoder, we already have the sentence we want it to generate. We can
+            thus compute the predictions for all its positions at once, provided the computation at
+            a position has no access to the words that follow it.
+          </p>
+          <figure class="plate" id="mask-figure">
+            <div id="matrix" aria-hidden="true"></div>
+            <label class="slider"
+              >Query position <output id="query-id"></output
+              ><input id="query" type="range" min="0" value="11"
+            /></label>
+            <figcaption id="visible-keys"></figcaption>
+          </figure>
+          <pre data-excerpt="visibility"></pre>
+          <p>
+            Read across a row. A key must (i) have a nonzero token ID, (ii) belong to the query’s
+            segment and (iii) occur no later than the query. We use just one segment. The last
+            argument of <code>A.visibility</code> turns on the third restriction.
+          </p>
+        </section>
+        <section id="heads">
+          <h2>Which positions does a head use?</h2>
+          <p>
+            The mask tells us where a head <em>can</em> look. To determine how much weight it
+            assigns to each visible position, we take a dot product of the query with the key at
+            that position, divide by the square root of the key dimension, and normalize.
+          </p>
+          <div class="formula">
+            <math
+              display="block"
+              aria-label="attention weights equal the softmax over visible keys of the query key dot product divided by square root of eight"
+              ><msub><mi>α</mi><mi>i</mi></msub
+              ><mo>=</mo
+              ><msub
+                ><mi mathvariant="normal">softmax</mi
+                ><mrow
+                  ><mi>j</mi><mo>∈</mo><msub><mi>V</mi><mi>i</mi></msub></mrow
+                ></msub
+              ><mo>(</mo
+              ><mfrac
+                ><mrow
+                  ><msub><mi>q</mi><mi>i</mi></msub
+                  ><mo>·</mo><msub><mi>k</mi><mi>j</mi></msub></mrow
+                ><msqrt><mn>8</mn></msqrt></mfrac
+              ><mo>)</mo></math
+            >
+          </div>
+          <p>
+            With grouped-query attention, two queries may use the same keys and values. In the
+            following definition, which two heads would you expect to behave most similarly?
+          </p>
+          <p>
+            <a href="https://aclanthology.org/2023.emnlp-main.298.pdf#page=2"
+              >Ainslie et al. (2023, §2.2)</a
+            >
+            group the query heads according to which keys and values they use. Each of our four
+            heads has its own query projection, though there are just two key projections and two
+            value projections.
+          </p>
+          <pre data-excerpt="banks"></pre>
+          <p>
+            The first axis counts heads in <code>Queries</code> and banks in <code>Banks</code>. The
+            eight coordinates at each head are projected back to the width of the stream. The
+            remaining fields of a block specify its two normalization gains and the projections into
+            and out of the feed-forward layer.
+          </p>
+          <pre data-excerpt="block"></pre>
+          <pre data-excerpt="gqa"></pre>
+          <figure class="plate" id="head-figure">
+            <div id="wiring"></div>
+            <div id="weights"></div>
+            <figcaption id="head-caption"></figcaption>
+          </figure>
+          <p>
+            Select a query head, then select the other head connected to the same bank. Sharing keys
+            and values still leaves each head with its own query projection. And two heads may put
+            very different weights on the same position.
+          </p>
+        </section>
+        <section id="tied">
+          <h2>How deep is this transformer?</h2>
+          <p>
+            We could count (i) the number of distinct blocks we parameterize or (ii) the number of
+            times we apply a block in computing the distribution over the next word. For this
+            transformer, the answers are one and two, respectively.
+          </p>
+          <p>
+            In the
+            <a href="https://arxiv.org/pdf/1807.03819#page=9"
+              >Universal Transformer, Dehghani et al. (2019, §4)</a
+            >
+            tie the parameters of both the attention and the transition across depth. We’ll use that
+            idea in a causal decoder. We add position information once and give the block no
+            indication of which pass it’s on.
+          </p>
+          <pre data-excerpt="loop"></pre>
+          <p>
+            The effect row <code>!{shared}</code> records a request the computation may make. Each
+            call to <code>step</code> requests a block. The handler enclosing
+            <code>Depth.repeat</code> answers every such request with <code>w</code>. The
+            representation changes on the second pass. The parameters stay fixed.
+          </p>
+          <figure class="plate" id="loop-figure">
+            <label
+              >Compare predictions at
+              <select id="prefix"></select
+            ></label>
+            <div id="depth-drawing"></div>
+            <div id="compare-depth"></div>
+            <figcaption>
+              Both columns use the same prefix and the same allowed actions. We trained this model
+              with two passes. Stopping after one is an intervention at test time.
+            </figcaption>
+          </figure>
+          <p>
+            There’s a second use for the same effect. Suppose we replace the handler with one that
+            counts requests. We can measure how often the decoder reads its weights without editing
+            the code of the block.
+          </p>
+          <pre data-excerpt="count"></pre>
+        </section>
+        <section id="derive">
+          <h2>Where did the parameter record come from?</h2>
+          <p>
+            In the definition of <code>step</code>, we assumed that someone had already written down
+            the type of a block. What if we start with a separate request for each parameter? We can
+            then ask QVR to construct a record type for us.
+          </p>
+          <details class="aside">
+            <summary>Why is this a second definition of step?</summary>
+            <p>
+              We’ll use a separate module so that the names of the individual parameters can be
+              local to this parameterization. The two definitions call the same
+              <code>B.decode</code>.
+            </p>
+            <pre data-excerpt="ownerImports"></pre>
+          </details>
+          <pre data-excerpt="requests"></pre>
+          <figure class="plate" id="fields-figure">
+            <div id="fields"></div>
+            <figcaption id="shape-info"></figcaption>
+          </figure>
+          <p>
+            Select a field. Each name identifies an instance of <code>R.Reader</code>. Two requests
+            can have the same payload type without being requests for the same parameter. The key
+            and value projections are a case in point.
+          </p>
+          <p>
+            What used to be one request is now eight. Each name in the row on <code>step</code> can
+            be handled separately. The final call passes the eight replies to precisely the same
+            argument positions as before.
+          </p>
+          <pre data-excerpt="individual"></pre>
+          <p>
+            To inspect the type that remains, we write a metaprogram. Its input is a sequence of
+            labeled type expressions. <code>TypeRowClosed</code> closes the row. The generated
+            computation takes an argument of the resulting record type and returns it unchanged.
+          </p>
+          <pre data-excerpt="meta"></pre>
+          <p>
+            We now have enough information to run the metaprogram. Which labels will the splice
+            find?
+          </p>
+          <pre data-excerpt="derive"></pre>
+          <p>
+            The splice asks for the declared reader payloads of the alternative <code>step</code>.
+            The metaprogram uses them as the fields of a closed record and emits an identity
+            computation on that record. This gives us a type we can check before we allocate a
+            single weight..
+          </p>
+        </section>
+        <section id="joint">
+          <h2>Is a name a word?</h2>
+          <p>
+            Suppose the next thing we want to say is <em>Dennis M. Ritchie</em>. We could try to
+            predict the name a word at a time. But we already have the name. All we need to predict
+            is a position.
+          </p>
+          <pre data-excerpt="scores"></pre>
+          <pre data-excerpt="scoreType"></pre>
+          <p>
+            A prediction now has two fields. For each position, the first field gives a score to
+            every word and the second gives a score to every copy position. The matrix called
+            <code>pointer</code> maps a state to the query we compare with the graph.
+          </p>
+          <pre data-excerpt="readout"></pre>
+          <figure class="plate" id="actions-figure">
+            <label
+              >Decision
+              <select id="decision"></select
+            ></label>
+            <div id="joint-bars"></div>
+            <figcaption id="joint-caption"></figcaption>
+          </figure>
+          <p>
+            We can now wire the pieces together. Given <code>ids</code>, we keep the initial graph
+            rows for the pointer, compute the mask once and carry it through the loop. Select an
+            operation to return to its definition.
+          </p>
+          <pre data-excerpt="forward"></pre>
+          <p>
+            After the readout, the caller selects the current position and concatenates the two
+            vectors of scores. The widths in the type of <code>distribution</code> thus add up to
+            521.
+          </p>
+          <pre data-excerpt="distribution"></pre>
+          <p>
+            We concatenate the 512 vocabulary scores and nine position scores. At the planning step,
+            only positions corresponding to available edges are legal. After choosing one, we feed
+            its property back into the decoder and allow it to generate words. It can end the phrase
+            by copying the target of that edge.
+          </p>
+          <p>
+            This distinction matters for interpreting a probability of one. If the decoder is
+            allowed to copy only the subject, even a randomly initialized model will copy the right
+            subject.
+          </p>
+        </section>
+        <section id="learn">
+          <h2>What if we reward the other choice?</h2>
+          <p>
+            Let’s teach the model to mention the developer first. In this experiment we vary only
+            the matrix that projects the decoder state to a query for the graph. We give the model
+            both statements about Ritchie and penalize it for assigning low probability to the one
+            we select.
+          </p>
+          <pre data-excerpt="loss"></pre>
+          <p>
+            We take a single gradient step with <em>designed by</em> in position one and
+            <em>developed by</em> in position two. In the first row, we keep this order at test
+            time. In the second, we reverse it. Each change to the controls starts from the original
+            weights.
+          </p>
+          <figure class="plate" id="teach-figure">
+            <label
+              >Prefer the
+              <select id="prefer">
+                <option value="1">developer</option>
+                <option value="0">designer</option>
+              </select></label
+            >
+            <label class="slider"
+              >Learning rate <output id="amount"></output
+              ><input type="range" min="0" max="0.1" value="0.02" step="0.001" id="rate"
+            /></label>
+            <div id="change"></div>
+            <figcaption id="effect-size"></figcaption>
+            <div id="autograd" hidden>
+              <button class="action" id="differentiate">Differentiate the QVR loss</button>
+              <div role="status" id="gradient-result" class="note"></div>
+            </div>
+          </figure>
+          <p>
+            Suppose the model simply learned to prefer position two. What would we expect to happen
+            in the second row?
+          </p>
+          <p>
+            This two-way loss isolates a single decision. When fitting the full model, we allow
+            words and occupied positions to compete, and give planning and copying steps one and a
+            half times the weight of a word step.
+          </p>
+        </section>
+        <section id="proof">
+          <h2>What did we just check?</h2>
+          <p>
+            Consider the claim that C was designed by Ritchie. Would the statement that C was
+            <em>developed</em> by Ritchie justify it? We can state one constraint on an answer to
+            this question as an equation in a QVR theory.
+          </p>
+          <pre data-excerpt="copy"></pre>
+          <figure class="plate" id="proof-figure">
+            <p>C was designed by Dennis M. Ritchie.</p>
+            <fieldset id="checks">
+              <legend>Compare the claim with an edge</legend>
+              <label><input type="checkbox" checked /> Same source</label>
+              <label><input type="checkbox" /> Same property</label>
+              <label><input type="checkbox" checked /> Same target</label>
+            </fieldset>
+            <div class="proof-line" id="calculation"></div>
+            <figcaption id="proof-result" aria-live="polite"></figcaption>
+          </figure>
+          <p>
+            We need just one operation on evidence. If either argument of <code>both</code> is
+            absent, the result must be absent. These two equations will account for the three ways a
+            match can fail.
+          </p>
+          <pre data-excerpt="evidence"></pre>
+          <p>
+            To see why the equation for a wrong property follows, replace <code>p</code> in the
+            image of <code>licensed</code> with <code>absent</code>. Apply <code>right</code> to the
+            inner pair and <code>left</code> to the result.
+          </p>
+          <pre data-excerpt="view"></pre>
+          <p>
+            A <em>view</em> tells us how to interpret one theory in another. This one translates a
+            three-way match into two applications of <code>both</code>. We can thus reuse a model in
+            which <code>both</code> is Boolean conjunction.
+          </p>
+          <pre data-excerpt="boolean"></pre>
+          <pre data-excerpt="model"></pre>
+          <p>
+            The executable verifier below uses the corresponding Boolean operation directly. It
+            checks the proposed triple against the cited edge. A model could still choose the right
+            edge and generate the wrong verb. Checking the truth of the entire sentence would
+            require more work.
+          </p>
+          <pre data-excerpt="runtime"></pre>
+          <p>
+            Here the verifier gets an entire candidate edge in a single record. We can use the same
+            verification interface we used for the first model.
+          </p>
+          <pre data-excerpt="verify"></pre>
+        </section>
+        <section id="prose-model">
+          <h2>What does the model learn from Wikipedia?</h2>
+          <p>
+            We train the same parameters on two tasks. First, given a prefix of a Wikipedia
+            paragraph, predict the next token. Second, given a sequence of properties, select a
+            statement and describe it. We construct the second task from the graph, so we can tell
+            which edge a training example refers to.
+          </p>
+          <figure class="plate">
+            <form id="continuation">
+              <label for="prompt">Start a paragraph</label>
+              <div class="prompt-line">
+                <input id="prompt" maxlength="160" value="a programming language is" /><button
+                  class="action"
+                >
+                  Continue
+                </button>
+              </div>
+            </form>
+            <div id="plain" class="passage" aria-live="polite"></div>
+            <figcaption id="unknown"></figcaption>
+          </figure>
+          <p>
+            In predicting the next word of a Wikipedia article, we may have no entry in our
+            vocabulary for the name of the language. In describing an edge, we can copy a name we’ve
+            never seen.
+          </p>
+          <p id="training-report"></p>
+          <p>
+            How often does the model’s most probable prediction agree with the target if we give it
+            the intended prefix at each step?
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Task</th>
+                <th scope="col">Correct</th>
+              </tr>
+            </thead>
+            <tbody id="evaluation"></tbody>
+          </table>
+          <p>
+            We use a rule based on mentions in Wikipedia and a preference ordering over properties
+            to choose the training targets for the planning task. Agreement with this rule tells us
+            little about whether a reader would prefer the resulting sentences.
+          </p>
+          <p>
+            The split is by source entity. An entity we set aside can still occur as the target of
+            an edge or be mentioned in another article. We remove one paragraph that occurs on both
+            sides of the split.
+          </p>
+        </section>
+      </article>
+      <div class="opening">
+        <details class="aside">
+          <summary>Train and check the transformer</summary>
+          <p>
+            Use Quivers 0.95.0 and PyTorch from the workspace environment. From
+            <code>demos/generation</code>, run the following commands. Training runs on the CPU by
+            default. The native checker reads the same exported weights as this page.
+          </p>
+          <pre class="shell">
+python fit.py
+python export.py
+python native.py
+python -m pytest -q test_native.py</pre
+          >
+          <p>
+            The larger configuration uses six heads, two key and value banks, 96 positions and three
+            passes. To train it on a CUDA host and export the weights for CPU inference, use a
+            separate output directory. The larger run is optional.
+          </p>
+          <pre class="shell">
+python fit.py --preset gpu --device cuda --steps 20000 --batch 96
+python fit.py --resume learned/gpu.pt --evaluate
+python export.py --large --checkpoint learned/gpu.pt --out learned/large</pre
+          >
+          <p>
+            Open <a href="#local-model">Try another trained model</a> and select
+            <code>learned/large/model.json</code>. To resume an interrupted training run, add
+            <code>--resume learned/gpu.pt</code> to the training command. Use the original graph and
+            corpus. The checkpoint records their hashes.
+          </p>
+          <p>
+            The <a href="fit.py">training script</a> reads <code>corpus.jsonl</code> and
+            <a href="graph.json">graph.json</a>. The
+            <a href="corpus-manifest.json">article index</a> records the revisions, contributors and
+            exclusions. The <a href="corpus.py">collector</a> extracts paragraphs from English
+            Wikipedia and normalizes the text. The text remains available under
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+          </p>
+          <p>
+            Read the <a href="model.py">training model</a>, <a href="native.py">QVR runner</a> and
+            <a href="learned.js">browser implementation</a>. The three use the same parameter shapes
+            and head assignments. The browser executes a JavaScript implementation of the forward
+            computation. The local server can compare its result with
+            <a href="decoder.qvr">the QVR program</a>.
+          </p>
+          <p>
+            To reproduce the saved QVR results with the original checkpoint, run the checks below
+            before retraining. If <code>lm</code> is outside the directory containing
+            <code>workspaces</code>, set <code>QVR_LM_SOURCE</code> to its checkout.
+          </p>
+          <pre class="shell">
+OMP_NUM_THREADS=1 python -m pytest -q test_execution.py test_control.py test_architecture.py test_coordinates.py test_policy.py</pre
+          >
+          <p>
+            Each check runs its own QVR declarations and compares the results to the numbers used
+            here. See the runs for <a href="execution.py">attention</a>,
+            <a href="control.py">control</a>, <a href="architecture.py">program selection</a>,
+            <a href="coordinates.py">parameter sharing</a> and
+            <a href="policy.py">post-training</a>.
+          </p>
+        </details>
+      </div>
+      <section id="workbench">
+        <h2>Write a sentence about a language</h2>
+        <p>
+          Choose a language and select a word in the result. Try withholding the statement it
+          depends on. Does the change affect which statement the model describes next?
+        </p>
+        <div class="controls">
+          <label>Language<select id="entity"></select></label>
+          <label class="variation"
+            >Model<select id="variation">
+              <option value="trained">As trained</option>
+              <optgroup label="Key and value banks">
+                <option value="uneven">Three heads and one</option>
+                <option value="multi">Four separate banks</option>
+                <option value="single0">Only bank zero</option>
+                <option value="single1">Only bank one</option>
+              </optgroup>
+              <optgroup label="Positions">
+                <option value="none">No position vectors</option>
+                <option value="rotary">Rotary</option>
+                <option value="shifted">Rotary, shifted by seven</option>
+              </optgroup>
+              <optgroup label="Queries">
+                <option value="tied">Tied in pairs</option>
+                <option value="coupled">Derived from keys</option>
+              </optgroup>
+              <optgroup label="One update on C">
+                <option value="trace">Developer trace</option>
+                <option value="answer">Correct name</option>
+                <option value="outcome">Reward for completion</option>
+                <option value="dpo">Preference for developer</option>
+              </optgroup>
+            </select></label
+          >
+          <label
+            >Passes<select id="loops">
+              <option>1</option>
+              <option selected>2</option>
+              <option>3</option>
+              <option>4</option>
+            </select></label
+          >
+          <label
+            >Decoding<select id="temperature">
+              <option value="0">Most probable</option>
+              <option value=".7">Sample at 0.7</option>
+              <option value="1">Sample at 1</option>
+            </select></label
+          >
+          <label class="variation"
+            >Control<select id="schedule">
+              <option value="fixed">Fixed passes</option>
+              <option value="hidden">Mix states</option>
+              <option value="answers">Mix answers</option>
+            </select></label
+          >
+          <button id="rescore" class="action">Sample again</button>
+        </div>
+        <div id="mix-weight" hidden>
+          <label class="slider"
+            >Weight on the extra pass <output id="mix-percent"></output
+            ><input type="range" min="0" max="20" value="10" id="branch-mass"
+          /></label>
+        </div>
+        <p class="note" id="schedule-help">
+          With either mixture we make the one-pass versus two-pass choice at each prediction. For a
+          mixture of answers, we apply the restrictions and temperature separately on each branch.
+          The live QVR check uses the original model with one or two fixed passes.
+        </p>
+        <div class="experiment">
+          <div>
+            <div id="sentence" class="passage" aria-live="polite"></div>
+            <div id="decisions"></div>
+            <div id="trace"></div>
+            <div id="replay" hidden>
+              <button id="run-qvr" class="action">Check this prediction in QVR</button>
+              <p class="note" role="status" id="comparison"></p>
+            </div>
+          </div>
+          <div>
+            <h3 id="input-title"></h3>
+            <p class="note" id="input-help">
+              Up to eight edges fit in the prefix. Withhold one to admit the next. Select a relation
+              to require the model to describe it first.
+            </p>
+            <div id="mini-result" hidden></div>
+            <div id="input-edges" aria-describedby="input-help"></div>
+            <div class="toolbar">
+              <button id="clear-edges">Withhold all</button
+              ><button id="reset-edges">Restore default order</button>
+            </div>
+            <p class="note" id="article"></p>
+          </div>
+        </div>
+        <details>
+          <summary>How closely does the browser match the reference computation?</summary>
+          <p class="note">
+            Compare the scores at successive positions in a fixed input with a saved PyTorch forward
+            pass using the same weights.
+          </p>
+          <button id="parity" class="action">Compare scores</button>
+          <p id="parity-result" class="note" role="status"></p>
+        </details>
+        <details id="local-model">
+          <summary>Try another trained model</summary>
+          <p class="note">
+            Select a <code>model.json</code> exported from this experiment. It stays in your
+            browser. Both models will see the same prefix of edges, in the same order, with the same
+            decoding controls. Each uses its own trained depth unless you change it below.
+          </p>
+          <input aria-label="Local model export" type="file" accept=".json" id="model-file" />
+          <p id="import-status" role="status" class="note"></p>
+          <div id="import-controls" hidden>
+            <label
+              >Passes for the second model
+              <select id="other-depth"></select
+            ></label>
+            <button id="forget">Unload</button>
+          </div>
+          <p id="other-sentence" class="passage" aria-live="polite"></p>
+          <p id="other-plan" class="note"></p>
+        </details>
+      </section>
+    </main>
+    <footer>© 2026 Aaron Steven White <a href="https://quivers.dev/">Quivers</a></footer>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+# Normalization across features
+
+A normalization must treat rows with different magnitudes independently. Each row determines its own statistics across its $d$ features, so the rows are normalized independently. QVR provides both normalization operations as builtins, and the two functions below pair them with trainable coordinates that the caller owns. A learned residual branch, for instance, may share its gain across successive calls. See the [Quivers 0.93.0 normalization equations and offsets](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/src/quivers/dsl/qiec_lowering.py#L8435-L8445).
+
+For a row $v$, `rms` computes $v/\sqrt{\operatorname{mean}(v^2)+10^{-6}}$ and multiplies the result by a gain for each feature. `layer` first subtracts the row mean $\mu$, divides by $\sqrt{\operatorname{mean}((v-\mu)^2)+10^{-5}}$ (that is, it uses the population variance), multiplies by its gain and adds a bias. Both accept nonempty feature rows and are pure, and the number of rows can vary between specializations. For a normalization of weights that is independent of the input, see the different construction in [Salimans and Kingma (2016, §§2–2.2)](https://arxiv.org/abs/1602.07868v3).
+
+```qvr
+export define rms[n : Nat, d : Nat](x : Real[Fin n, Fin d], gain : Real[Fin d]) : Real[Fin n, Fin d] !{} =
+    let y = rms_norm(x)
+    return for i : Fin n. y[i] * gain
+
+export define layer[n : Nat, d : Nat](x : Real[Fin n, Fin d], gain : Real[Fin d], bias : Real[Fin d]) : Real[Fin n, Fin d] !{} =
+    let y = layer_norm(x)
+    return for i : Fin n. y[i] * gain + bias
+```
+
+## References
+
+- Salimans, T., & Kingma, D. P. (2016). Weight normalization: A simple reparameterization to accelerate training of deep neural networks. *Advances in Neural Information Processing Systems*, 29. [arXiv:1602.07868](https://doi.org/10.48550/arXiv.1602.07868)

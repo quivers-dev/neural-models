@@ -1,0 +1,11 @@
+[package]
+name = "neural"
+version = "0.1.0"
+description = "Shape-indexed projections, normalization and residual transformations"
+quivers = ">=0.92.0"
+source = "src"
+modules = ["neural", "neural.linear", "neural.normalization", "neural.residual"]
+examples = ["factor"]
+
+[dependencies]
+parameterizations = {path = "../parameterizations"}

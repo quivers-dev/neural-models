@@ -1,0 +1,12 @@
+[package]
+name = "lm_client"
+version = "0.1.0"
+description = "An autoregressive language model over a finite decoder with an explicit stop."
+quivers = ">=0.92.0"
+source = "src"
+modules = ["lm_client"]
+
+[dependencies]
+neural_lm = { path = "../../packages/neural_lm" }
+transformers = { path = "../../packages/transformers" }
+lm = { path = "../../../../lm" }

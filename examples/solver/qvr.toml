@@ -1,0 +1,15 @@
+[package]
+name = "solver"
+version = "0.1.0"
+description = "Arithmetic reasoning and graph traversal with symbolic and neural policies"
+quivers = ">=0.92.0"
+source = "src"
+modules = ["solver", "solver.wikipedia"]
+
+[dependencies]
+reasoning = { path = "../../packages/reasoning" }
+neural = { path = "../../packages/neural" }
+transformers = { path = "../../packages/transformers" }
+neural_lm = { path = "../../packages/neural_lm" }
+attention = { path = "../../packages/attention" }
+parameterizations = { path = "../../packages/parameterizations" }

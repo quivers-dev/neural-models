@@ -2,7 +2,7 @@
 name = "parameterizations"
 version = "0.1.0"
 description = "Change the coordinates of a computation, compose parameterized models and bind shared parameters with handlers."
-quivers = ">=0.92.0"
+quivers = ">=0.95"
 source = "src"
 modules = ["parameterizations", "parameterizations.maps", "parameterizations.models", "parameterizations.readers", "parameterizations.contexts", "parameterizations.binders"]
 examples = ["scale", "context", "binders"]

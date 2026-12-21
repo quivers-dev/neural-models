@@ -1,6 +1,6 @@
 # Binding an explicit scale and offset
 
-One definition should serve both a caller that holds its weights in a record and a caller that binds them with handlers. The score below has a real scale and an integer offset after its observation, which is its first argument. The names of the remaining arguments identify the reader instances declared beside it and determine the fields of the explicit environment. Nesting two [reader handlers](../readers.qvr.md) closes the generated row. [QVR splice checking](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
+One definition should serve both a caller that holds its weights in a record and a caller that binds them with handlers. The score below has a real scale and an integer offset after its observation, which is its first argument. The names of the remaining arguments identify the reader instances declared beside it and determine the fields of the explicit environment. Nesting two [reader handlers](../readers.qvr.md) closes the generated row. [QVR splice checking](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
 
 ```qvr
 import parameterizations.readers as R

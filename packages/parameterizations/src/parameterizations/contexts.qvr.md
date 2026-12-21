@@ -1,10 +1,10 @@
 # Deriving a parameter context
 
-A caller must know which fields it needs in order to bind a computation's readers. A catalogue associates a local instance name with its value type. Projecting this catalogue onto the computation's declared row gives one field per requested instance, including instances used on only one branch, since QVR includes the reachable branches in its row check. Catalogue entries for other computations may remain unused. [Quivers 0.93.0, *Effects and handlers*, “Effect rows”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/effects-and-handlers.md#effect-rows).
+A caller must know which fields it needs in order to bind a computation's readers. A catalogue associates a local instance name with its value type. Projecting this catalogue onto the computation's declared row gives one field per requested instance, including instances used on only one branch, since QVR includes the reachable branches in its row check. Catalogue entries for other computations may remain unused. [Quivers 0.95.0, *Effects and handlers*, “Effect rows”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#effect-rows).
 
 ## Looking up owners
 
-A label denotes one owner within the author's catalogue, so the three meta computations below refuse a repeated label, even in the unused part of the catalogue, as well as a repeated row entry and a row entry that the catalogue lacks. The type syntax of a catalogue entry may describe a scalar, a tensor or a compound type. QVR's meta prelude represents a labelled field with `LabeledType`. The three computations walk a `Seq` by recursion, since the meta prelude gives sequences no fold or map. [Quivers 0.93.0, *The meta phase and deriving*, “The meta prelude”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#the-meta-prelude).
+A label denotes one owner within the author's catalogue, so the three meta computations below refuse a repeated label, even in the unused part of the catalogue, as well as a repeated row entry and a row entry that the catalogue lacks. The type syntax of a catalogue entry may describe a scalar, a tensor or a compound type. QVR's meta prelude represents a labelled field with `LabeledType`. The three computations walk a `Seq` by recursion, since the meta prelude gives sequences no fold or map. [Quivers 0.95.0, *The meta phase and deriving*, “The meta prelude”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#the-meta-prelude).
 
 ```qvr
 meta define check_catalogue(fields : Seq[SynLabeled], seen : Seq[String]) : Unit !{refusal} =
@@ -46,7 +46,7 @@ meta define project_fields(keys : Seq[String], fields : Seq[SynLabeled]) : Seq[S
 
 `parameter_context(entry, catalogue)` returns a closed record type whose fields follow the order of the declared row, and the empty row gives an empty record. The computation may have any input and result types expressible in the quotation language. An open row or a declaration of another kind produces a refusal. A catalogue type that refers to a static binder must remain in that binder's scope when the caller splices the result.
 
-The caller provides the catalogue and is responsible for associating each name with the appropriate reader type. The quotation of the computation contains the declared row as syntax, and its strings alone cannot establish that a catalogue type agrees with an imported instance. A generator can splice a binder that uses each field at its reader and let ordinary QVR checking verify the resulting declaration. [Quivers 0.93.0, “Splices and quoted declarations”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
+The caller provides the catalogue and is responsible for associating each name with the appropriate reader type. The quotation of the computation contains the declared row as syntax, and its strings alone cannot establish that a catalogue type agrees with an imported instance. A generator can splice a binder that uses each field at its reader and let ordinary QVR checking verify the resulting declaration. [Quivers 0.95.0, “Splices and quoted declarations”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
 
 ```qvr
 export meta define parameter_context(entry : SynDecl, catalogue : Seq[SynLabeled]) : SynType !{refusal} =
@@ -59,7 +59,7 @@ export meta define parameter_context(entry : SynDecl, catalogue : Seq[SynLabeled
             refuse[SynType]("expected a computation with a closed reader row")
 ```
 
-The [score example](examples/context.qvr.md) generates and checks a computation with a two-field record. A client can bring this exported meta computation into scope with `import parameterizations.contexts as C`. In a local meta generator, `let env <- C.parameter_context(entry, catalogue)` computes the type to use in a generated declaration. An ordinary module import suffices for a declaration already marked `meta`. [Quivers 0.93.0, “Phases”](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/meta-and-deriving.md#phases).
+The [score example](examples/context.qvr.md) generates and checks a computation with a two-field record. A client can bring this exported meta computation into scope with `import parameterizations.contexts as C`. In a local meta generator, `let env <- C.parameter_context(entry, catalogue)` computes the type to use in a generated declaration. An ordinary module import suffices for a declaration already marked `meta`. [Quivers 0.95.0, “Phases”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#phases).
 
 ## Checking the projection
 

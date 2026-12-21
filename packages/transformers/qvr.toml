@@ -2,7 +2,7 @@
 name = "transformers"
 version = "0.1.0"
 description = "Decoder blocks, typed depth schedules, token embeddings and readouts"
-quivers = ">=0.92.0"
+quivers = ">=0.95"
 source = "src"
 modules = ["transformers", "transformers.block", "transformers.depth", "transformers.decoder"]
 examples = ["schedules", "incremental"]

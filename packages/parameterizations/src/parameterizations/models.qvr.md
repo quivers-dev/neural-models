@@ -13,7 +13,7 @@ Its one operation, `apply`, is a pure computation from a parameter and an input
 to an output. The separation of parameter choice and evaluation follows [Gavranović (2020, §2.2)](https://doi.org/10.4204/EPTCS.323.15),
 though here the carriers can be any QVR types. A readout might send a
 real-valued state to a Boolean, for instance, and the
-[abstract families in a QVR signature](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/signatures-and-functors.md#signatures)
+[abstract families in a QVR signature](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/signatures-and-functors.md#signatures)
 allow that distinction between input and output to survive composition.
 
 ```qvr
@@ -32,7 +32,7 @@ export signature Model
 
 If `F` maps $Q$ to $P$ and `M` expects $P$, then `Reindex(F,M)` expects $Q$
 and accepts and returns exactly the types `M` did. The
-[family refinement](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/signatures-and-functors.md#sharing)
+[family refinement](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/signatures-and-functors.md#sharing)
 requires the output type of `F` to match the parameter type of `M`, so an
 application with mismatched types is rejected when the functor is applied.
 
@@ -59,7 +59,7 @@ the original caller's coordinates.
 
 `Sequential(A,B)` takes a record containing each stage's parameters, in the
 fields `left` and `right`. `Shared(A,B)` requires equal parameter types and
-passes the very same argument to both calls. The [sharing constraint in QVR](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/signatures-and-functors.md#sharing)
+passes the very same argument to both calls. The [sharing constraint in QVR](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/signatures-and-functors.md#sharing)
 establishes only the type equality. Whether the values coincide is determined
 by the body, which in `Shared` uses `p` twice.
 

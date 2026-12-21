@@ -2,7 +2,7 @@
 name = "neural_lm"
 version = "0.1.0"
 description = "Score aligned vocabulary targets and explicit stop events from finite decoder states."
-quivers = ">=0.92.0"
+quivers = ">=0.95"
 source = "src"
 modules = ["neural_lm", "neural_lm.next"]
 examples = ["scores"]

@@ -203,7 +203,7 @@ right factor, though both matrices remain in the record.
 When every query and key is zero, the attention probabilities are
 uniform over the visible prefix. The first position returns the first
 row of values, the second averages two rows and the third averages all three.
-The [QVR literate module reference on checked examples](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/literate-modules.md#checked-examples)
+The [QVR literate module reference on checked examples](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/literate-modules.md#checked-examples)
 describes how `qvr test` executes this fence.
 
 ```qvr example [numbers=float64]

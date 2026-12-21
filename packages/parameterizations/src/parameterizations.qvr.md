@@ -12,7 +12,7 @@ effects, a parameter `q` and an input `x`, and it returns the result of `run`
 at `read(q)` and `x`. The parameter map runs once per invocation. Whatever
 effects the computation has remain visible to its caller, since the effect row
 variable `rho` appears in both the type of `run` and the type of the result.
-The [QVR 0.93.0 rules for generic code and open rows](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/effects-and-handlers.md#generic-code-and-open-rows)
+The [QVR 0.95.0 rules for generic code and open rows](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#generic-code-and-open-rows)
 state this requirement, and the type checker enforces it at each use.
 
 ```qvr
@@ -43,7 +43,7 @@ reader during reindexing and counts the requests that two applications of one
 step make. For a reusable module with associated families, see
 [maps](parameterizations/maps.qvr.md) and [models](parameterizations/models.qvr.md).
 For parameters requested by name, see [readers](parameterizations/readers.qvr.md).
-Each has its own [import path](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/modules.md#imports).
+Each has its own [import path](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/modules.md#imports).
 
 ## References
 

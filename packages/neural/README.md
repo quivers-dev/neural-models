@@ -4,7 +4,7 @@ This package provides typed transformations for computations over sequences of f
 
 ## Getting started
 
-Use this library when a model needs a projection, a feature normalization or a residual update whose tensor dimensions are checked statically. It requires Python 3.14 and Quivers 0.93.0 and is available from the workspace checkout, with no registry release. To depend on the local copy from another workspace member, add the following to its manifest.
+Use this library when a model needs a projection, a feature normalization or a residual update whose tensor dimensions are checked statically. It requires Python 3.14 and Quivers 0.95.0 and is available from the workspace checkout, with no registry release. To depend on the local copy from another workspace member, add the following to its manifest.
 
 ```toml
 [dependencies]
@@ -36,7 +36,7 @@ From this package directory, run `qvr lock` on a fresh checkout, then `qvr build
 
 ## Versions
 
-Version 0.1.0 is in development against Quivers 0.93.0 and available from the workspace checkout. The [changelog](CHANGELOG.md) records the pending interface.
+Version 0.1.0 is in development against Quivers 0.95.0 and available from the workspace checkout. The [changelog](CHANGELOG.md) records the pending interface.
 
 ## License
 

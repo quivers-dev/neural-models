@@ -2,7 +2,7 @@
 name = "attention"
 version = "0.1.0"
 description = "Masked attention over distinct streams and explicit assignments of heads to parameter banks."
-quivers = ">=0.92.0"
+quivers = ">=0.95"
 source = "src"
 modules = ["attention", "attention.banks", "attention.positions", "attention.cache"]
 examples = ["visibility", "history"]

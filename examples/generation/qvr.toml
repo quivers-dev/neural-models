@@ -2,7 +2,7 @@
 name = "generation"
 version = "0.1.0"
 description = "Graph-conditioned generation with tied residual layers"
-quivers = ">=0.92.0"
+quivers = ">=0.95"
 source = "src"
 modules = ["generation"]
 

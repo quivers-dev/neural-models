@@ -4,7 +4,7 @@ The number of weights that a projection needs depends on how the projection is p
 
 ## Dense weights and factors
 
-`project` accepts input rows `x` and a weight matrix `w`, in that order, and returns $xw$. `factored` applies two maps, first into the intermediate space and then out of it, returning $(xu)v$. Since it multiplies the rows by each factor in turn, it never materializes a $d$ by $k$ matrix. The equality $(xu)v=x(uv)$ holds over the reals, though the two orders may round differently on finite-precision tensors. All dimensions are static and each operation is pure. QVR's [matrix-product lowering](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/src/quivers/dsl/qiec_lowering.py#L8000) checks the contracted dimensions, and so a call whose inner widths disagree is rejected at compile time.
+`project` accepts input rows `x` and a weight matrix `w`, in that order, and returns $xw$. `factored` applies two maps, first into the intermediate space and then out of it, returning $(xu)v$. Since it multiplies the rows by each factor in turn, it never materializes a $d$ by $k$ matrix. The equality $(xu)v=x(uv)$ holds over the reals, though the two orders may round differently on finite-precision tensors. All dimensions are static and each operation is pure. QVR's [matrix-product lowering](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/src/quivers/dsl/qiec_lowering.py#L8100) checks the contracted dimensions, and so a call whose inner widths disagree is rejected at compile time.
 
 ```qvr
 export define project[n : Nat, d : Nat, k : Nat](x : Real[Fin n, Fin d], w : Real[Fin d, Fin k]) : Real[Fin n, Fin k] !{} =

@@ -50,7 +50,7 @@ Use `trace_marginal` on paths returned by [enumeration](control.qvr.md)
 when every path starts with unit mass and its [events](traces.qvr.md)
 record every scored decision. It sums the log probabilities along
 each matching path and combines the results using
-[logsumexp](https://github.com/quivers-dev/quivers/blob/4f1cbbf037542954b69178f81910f3bc00522aef/docs/reference/qvr/axes-and-order-statistics.md#catalogue).
+[logsumexp](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#catalogue).
 The result is the negative log probability of the answer, or `None` when no
 path matches. A matching empty trace contributes log probability zero. The
 calculation assumes finite trace scores and does not read the mass field.

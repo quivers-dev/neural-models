@@ -7,7 +7,7 @@ any QVR type.
 
 ## Getting started
 
-Use Quivers 0.93.0 with Python 3.14. This package is available from the
+Use Quivers 0.95.0 with Python 3.14. This package is available from the
 [workspace checkout](../../README.md), with no registry release yet. For a
 client under `examples/<client>` add the following to its `qvr.toml`.
 
@@ -89,7 +89,7 @@ $10^{-10}$ in double precision.
 
 To time a rank-64 factorization on CPU, run
 `python benchmarks/reindex.py --quivers-checkout /path/to/quivers` against the
-[matching Quivers revision](https://github.com/quivers-dev/quivers/tree/4f1cbbf037542954b69178f81910f3bc00522aef).
+[matching Quivers revision](https://github.com/quivers-dev/quivers/tree/5779580e843978c196310c2edd26d91f0152b86e).
 The default times a warm graph recorded by the internal guarded trace cache of
 the pinned Quivers runtime. The benchmark requests this replay explicitly,
 and an ordinary call to `Program.run` does not acquire that cache through the
@@ -110,7 +110,7 @@ with a varying cotangent. The usual backward timing includes the forward call.
 
 ## Versions
 
-The initial development version is 0.1.0. It targets Quivers 0.93.0 and is
+The initial development version is 0.1.0. It targets Quivers 0.95.0 and is
 unpublished. See the [changelog](CHANGELOG.md) for interface changes.
 
 ## License

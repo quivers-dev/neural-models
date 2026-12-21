@@ -4,7 +4,7 @@ This package scores vocabulary events from finite decoder states. The caller cho
 
 ## Getting started
 
-Use this library when a string model needs the log probability of a next symbol, or of stopping, from the logits of a decoder. It runs on Quivers 0.93.0 in the source checkout and has no registry release. Declare `neural_lm = { path = "../../packages/neural_lm" }` in a workspace example's dependencies, then run `qvr lock`. Import `neural_lm.next as N` to project a sequence of hidden states with `N.readout[n,d,v](hidden, weights)` and score one target per row with `N.aligned[n,v](logits, targets)`.
+Use this library when a string model needs the log probability of a next symbol, or of stopping, from the logits of a decoder. It runs on Quivers 0.95.0 in the source checkout and has no registry release. Declare `neural_lm = { path = "../../packages/neural_lm" }` in a workspace example's dependencies, then run `qvr lock`. Import `neural_lm.next as N` to project a sequence of hidden states with `N.readout[n,d,v](hidden, weights)` and score one target per row with `N.aligned[n,v](logits, targets)`.
 
 The [aligned scoring example](src/neural_lm/examples/scores.qvr.md) contains a complete checked call.
 
@@ -29,7 +29,7 @@ Run `qvr lock`, `qvr build --offline` and `qvr test --no-cache src` here. The na
 
 ## Versions
 
-Version 0.1.0 is an unpublished workspace member requiring Quivers 0.93.0 or later. See the [changelog](CHANGELOG.md) for changes to the 0.1.0 interface.
+Version 0.1.0 is an unpublished workspace member requiring Quivers 0.95 or later. See the [changelog](CHANGELOG.md) for changes to the 0.1.0 interface.
 
 ## License
 

@@ -3,54 +3,66 @@ name: Check workspace
 on:
   pull_request:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  OMP_NUM_THREADS: "1"
+  UV_TORCH_BACKEND: cpu
+
 jobs:
-  check:
+  inventory:
+    name: Check documentation and package inventories
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    env:
-      OMP_NUM_THREADS: "1"
-      UV_TORCH_BACKEND: cpu
+    timeout-minutes: 30
+    outputs:
+      members: ${{ steps.members.outputs.members }}
     defaults:
       run:
         working-directory: workspaces/neural-models
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: workspaces/neural-models
-      - name: Check out the external language model interface
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: quivers-dev/lm
-          ref: 90ee22c50db784ff2d669027fd835033df6b5019
-          path: lm
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
-        with:
-          version: "0.13.10"
-          python-version: "3.14"
-          no-project: true
-          activate-environment: true
-          enable-cache: false
-      - name: Install the released Quivers runtime
-        run: |
-          uv pip install 'quivers==0.95.0' pytest ../../lm
-          uv pip check
+      - uses: ./workspaces/neural-models/.github/actions/setup-qvr
       - name: Check documentation and package inventories
         run: python -m pytest -q checks
-      - name: Check libraries and independent applications
+      - name: List the libraries and independent applications
+        id: members
         run: |
-          for project in packages/* examples/*; do
-            (
-              cd "$project"
-              qvr lock
-              qvr build --offline
-              qvr test --no-cache src
-              if [ -d checks ]; then python -m pytest -q checks; fi
-            )
-          done
+          members=$(for project in packages/* examples/*; do [ -f "$project/qvr.toml" ] && echo "$project"; done | jq -R . | jq -cs .)
+          echo "members=$members" >> "$GITHUB_OUTPUT"
+
+  member:
+    name: Check ${{ matrix.project }}
+    needs: inventory
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.inventory.outputs.members) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: check-${{ github.ref }}-${{ matrix.project }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    defaults:
+      run:
+        working-directory: workspaces/neural-models/${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: workspaces/neural-models
+      - uses: ./workspaces/neural-models/.github/actions/setup-qvr
+      - name: Lock, build and test the member
+        run: |
+          qvr lock
+          qvr build --offline
+          qvr test --no-cache src
+      - name: Run the member's host checks
+        if: hashFiles(format('workspaces/neural-models/{0}/checks/**', matrix.project)) != ''
+        run: python -m pytest -q checks

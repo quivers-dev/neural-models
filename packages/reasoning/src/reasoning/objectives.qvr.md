@@ -160,16 +160,16 @@ export define clipped(log_ratio : Real, advantage : Real, radius : Real) : D.Opt
 The tests below check three refused radii, namely 1.5, −0.2 and 1, and the two values at a radius of zero. With a radius of zero both bounds on the log ratio are $\log 1 = 0$, so the ratio is clipped to one and the loss is the negated advantage: $-1$ for a ratio of 2 with advantage 1, and $1$ for a ratio of $1/2$ with advantage $-1$.
 
 ```qvr
-define refused(log_ratio : Real, advantage : Real, radius : Real) : Bool !{} =
-    let loss <- clipped(log_ratio, advantage, radius)
+define refused(ratio : Real, advantage : Real, radius : Real) : Bool !{} =
+    let loss <- clipped(log(ratio), advantage, radius)
     case loss
         D.None =>
             return true
         D.Some(_) =>
             return false
 
-define accepted_loss(log_ratio : Real, advantage : Real, radius : Real) : Real !{} =
-    let loss <- clipped(log_ratio, advantage, radius)
+define accepted_loss(ratio : Real, advantage : Real, radius : Real) : Real !{} =
+    let loss <- clipped(log(ratio), advantage, radius)
     case loss
         D.None =>
             return 0.0
@@ -177,14 +177,14 @@ define accepted_loss(log_ratio : Real, advantage : Real, radius : Real) : Real !
             return value
 
 test "a radius outside the unit interval is refused" [numbers=float64] =
-    expect refused(log(0.5), -1.0, 1.5)
-    expect refused(log(1.0), 2.0, -0.2)
-    expect refused(log(1.0), 0.0, 1.0)
+    expect refused(0.5, -1.0, 1.5)
+    expect refused(1.0, 2.0, -0.2)
+    expect refused(1.0, 0.0, 1.0)
 
 test "a radius of zero clips the ratio to one" [numbers=float64] =
-    expect not refused(log(2.0), 1.0, 0.0)
-    expect accepted_loss(log(2.0), 1.0, 0.0) == -1.0 within 1e-12
-    expect accepted_loss(log(0.5), -1.0, 0.0) == 1.0 within 1e-12
+    expect not refused(2.0, 1.0, 0.0)
+    expect accepted_loss(2.0, 1.0, 0.0) == -1.0 within 1e-12
+    expect accepted_loss(0.5, -1.0, 0.0) == 1.0 within 1e-12
 ```
 
 A caller doing training holds the old log probabilities, verifier

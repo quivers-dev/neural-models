@@ -77,18 +77,34 @@ define second_step(first : Int, second : Int, segment : Int, active : Bool) : {a
     let b <- step[3,1,1](a.state, 4, [1.0], [1.0], [3.0], second, segment, active)
     return {accepted = a.accepted && b.accepted, used = b.state.used, output = b.output[0]}
 
+define second_accepted(first : Int, second : Int, segment : Int, active : Bool) : Bool !{} =
+    let result <- second_step(first, second, segment, active)
+    return result.accepted
+
+define second_used(first : Int, second : Int, segment : Int, active : Bool) : Int !{} =
+    let result <- second_step(first, second, segment, active)
+    return result.used
+
+define second_output(first : Int, second : Int, segment : Int, active : Bool) : Real !{} =
+    let result <- second_step(first, second, segment, active)
+    return result.output
+
+define second_output_vanishes(first : Int, second : Int, segment : Int, active : Bool) : Bool !{} =
+    let result <- second_step(first, second, segment, active)
+    return result.output == 0.0
+
 test "an active token at or before a stored position of its segment is refused" [numbers=float64] =
-    expect not second_step(7, 5, 0, true).accepted
-    expect second_step(7, 5, 0, true).used == 1
-    expect second_step(7, 5, 0, true).output == 0.0
-    expect not second_step(7, 7, 0, true).accepted
+    expect not second_accepted(7, 5, 0, true)
+    expect second_used(7, 5, 0, true) == 1
+    expect second_output_vanishes(7, 5, 0, true)
+    expect not second_accepted(7, 7, 0, true)
 
 test "a later position, another segment or padding is accepted" [numbers=float64] =
-    expect second_step(7, 8, 0, true).accepted
-    expect second_step(7, 8, 0, true).output == 2.5 within 1e-12
-    expect second_step(7, 5, 1, true).accepted
-    expect second_step(7, 5, 0, false).accepted
-    expect second_step(7, 5, 0, false).used == 2
+    expect second_accepted(7, 8, 0, true)
+    expect second_output(7, 8, 0, true) == 2.5 within 1e-12
+    expect second_accepted(7, 5, 1, true)
+    expect second_accepted(7, 5, 0, false)
+    expect second_used(7, 5, 0, false) == 2
 ```
 
 ## Updating several banks together

@@ -41,6 +41,9 @@ define stop_score(stop : Int) : Real !{} =
         D.Some(s) =>
             return s
 
+define log_of(x : Real) : Real !{} =
+    return log(x)
+
 test "a stop ID outside the vocabulary refuses every event" [numbers=float64] =
     expect refused(D.None, 5)
     expect refused(D.None, -1)
@@ -49,7 +52,7 @@ test "a stop ID outside the vocabulary refuses every event" [numbers=float64] =
 
 test "a stop ID inside the vocabulary is scored" [numbers=float64] =
     expect not refused(D.None, 0)
-    expect stop_score(1) == log(0.75) within 1e-12
+    expect stop_score(1) == log_of(0.75) within 1e-12
 ```
 
 `event` is pure and assumes that the logits are finite and that the vocabulary is nonempty. A stop ID outside the vocabulary yields `None` for every request. Each ordinary ID other than the reserved ID denotes one possible outcome, and its score is normalized over the whole vocabulary, the stop ID included. A request for an out-of-range ID, or for the reserved ID as an ordinary token, yields zero probability. A caller with a deterministic stopping boundary can return log probability zero for the stop and zero probability for every ordinary token at that boundary. The [scoring operations](neural_lm/next.qvr.md) also accept targets for a full sequence.

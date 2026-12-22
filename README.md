@@ -8,7 +8,7 @@ library also works with computations that have no neural components.
 
 ## Getting started
 
-Use Python 3.14 and Quivers 0.95.0. From the workspace root, in a fresh environment, install that release, which the source checks also use. PyTorch is a
+Use Python 3.14 and Quivers 0.96.0. From the workspace root, in a fresh environment, install that release, which the source checks also use. PyTorch is a
 Quivers dependency, and the host checks also use pytest. The language model
 client uses the additional dependency described under [Examples](#examples).
 

@@ -1,6 +1,6 @@
 # Deriving parameter entries from binders
 
-A model can recover some parameter types from its own declaration. In a pure computation with one observation followed by explicit weights, the remaining binders already give the name and type of every coordinate. For this convention, a quotation of the definition suffices. The splice emits the definition together with two clients of it, and the receiving module checks all three. [QVR 0.95.0, “Splices and quoted declarations”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
+A model can recover some parameter types from its own declaration. In a pure computation with one observation followed by explicit weights, the remaining binders already give the name and type of every coordinate. For this convention, a quotation of the definition suffices. The splice emits the definition together with two clients of it, and the receiving module checks all three. [QVR 0.96.0, “Splices and quoted declarations”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
 
 ## Projecting the arguments
 

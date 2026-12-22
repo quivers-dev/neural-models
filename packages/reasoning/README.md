@@ -7,7 +7,7 @@ for scoring a trace, verifying an answer and calculating objectives.
 
 Use this library when a task is small enough to enumerate and a learner
 should be scored either on one observed trace or on an answer that several
-traces reach. It requires Quivers 0.95 or newer and is available from the
+traces reach. It requires Quivers 0.96 or newer and is available from the
 workspace checkout, with no registry release. In a workspace example add
 `reasoning = { path = "../../packages/reasoning" }` to `[dependencies]`,
 run `qvr lock` and use `import reasoning.control as C`. The
@@ -49,7 +49,7 @@ $10^{-12}$ in float64.
 
 ## Versions
 
-The unpublished 0.1.0 source package targets Quivers 0.95 or later. See [CHANGELOG.md](CHANGELOG.md) for pending changes.
+The unpublished 0.1.0 source package targets Quivers 0.96 or later. See [CHANGELOG.md](CHANGELOG.md) for pending changes.
 
 ## License
 

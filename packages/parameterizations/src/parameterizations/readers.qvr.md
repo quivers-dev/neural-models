@@ -4,7 +4,7 @@ Two calls with different inputs should be able to use the same parameter. A call
 
 ## Declaring an owner
 
-`Reader[A]` declares a single operation, `ask`, each request to which takes unit and returns a value of type `A`. To introduce an independent owner, declare an instance at the desired type. To share an owner, perform on the same instance in both computations. QVR records the nominal instance in the effect row, and so two instances remain distinct even when they have the same type. [Quivers 0.95.0, *Effects and handlers*, “Declare an interface”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#declare-an-interface).
+`Reader[A]` declares a single operation, `ask`, each request to which takes unit and returns a value of type `A`. To introduce an independent owner, declare an instance at the desired type. To share an owner, perform on the same instance in both computations. QVR records the nominal instance in the effect row, and so two instances remain distinct even when they have the same type. [Quivers 0.96.0, *Effects and handlers*, “Declare an interface”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#declare-an-interface).
 
 ```qvr
 export effect Reader[A : Type]
@@ -13,7 +13,7 @@ export effect Reader[A : Type]
 
 ## Binding a value
 
-`reading[A,B](value)` interprets a computation returning `B`: each request to the selected reader resumes exactly once with `value`, and the computation returns its original answer. Since the handler keeps its parameter throughout the continuation, two requests to that reader within the same binding receive the same value. A computation that needs two different values may request two separate instances. [Quivers 0.95.0, “Handler parameters”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-parameters).
+`reading[A,B](value)` interprets a computation returning `B`: each request to the selected reader resumes exactly once with `value`, and the computation returns its original answer. Since the handler keeps its parameter throughout the continuation, two requests to that reader within the same binding receive the same value. A computation that needs two different values may request two separate instances. [Quivers 0.96.0, “Handler parameters”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-parameters).
 
 ```qvr
 export handler reading[A : Type, B : Type] for Reader[A] : B -> B with (value : A) [coverage=total, forwards=none, implementation=authored]
@@ -23,7 +23,7 @@ export handler reading[A : Type, B : Type] for Reader[A] : B -> B with (value : 
         resume(value)
 ```
 
-Handling one reader discharges that instance, while requests to another one remain available to the enclosing computation. This behavior corresponds to the propagation of unmatched requests in Pretnar's operational semantics, with the difference that QVR also distinguishes the two instances by name. [Pretnar (2015, §3, fig. 3)](https://www.eff-lang.org/handlers-tutorial.pdf#page=9) and [Quivers 0.95.0, “Handler options”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-options).
+Handling one reader discharges that instance, while requests to another one remain available to the enclosing computation. This behavior corresponds to the propagation of unmatched requests in Pretnar's operational semantics, with the difference that QVR also distinguishes the two instances by name. [Pretnar (2015, §3, fig. 3)](https://www.eff-lang.org/handlers-tutorial.pdf#page=9) and [Quivers 0.96.0, “Handler options”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-options).
 
 The computation below requests `left`, then `right`, then `left` again, and writes the three answers as the digits of a decimal number. The row of `bind_left` shows in its type that `right` is still unhandled, and the two tests check that the first and third digits follow the left binding while the second follows the right.
 

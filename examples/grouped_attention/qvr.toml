@@ -2,7 +2,7 @@
 name = "grouped_attention"
 version = "0.1.0"
 description = "A cross-attention consumer for shared, uneven and independent banks"
-quivers = ">=0.95"
+quivers = ">=0.96"
 source = "src"
 modules = ["grouped_attention"]
 

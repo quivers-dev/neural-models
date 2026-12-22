@@ -4,7 +4,7 @@ This package builds an attention head from projected queries, keys, values and a
 
 ## Getting started
 
-Use this library when a model needs masked scaled dot-product attention whose dimensions are checked statically, with or without key and value projections shared across heads. In a source checkout with Quivers 0.95.0, add this member to the client's dependencies and run `qvr lock`. The package has no registry release. From a client in the workspace's examples directory, use `attention = { path = "../../packages/attention" }` in the manifest's `[dependencies]` table. Import `attention as A` and call `A.context[n,s,k,v](queries, keys, values, visible)` for a query length of `n`, source length of `s`, key width of `k` and value width of `v`.
+Use this library when a model needs masked scaled dot-product attention whose dimensions are checked statically, with or without key and value projections shared across heads. In a source checkout with Quivers 0.96.0, add this member to the client's dependencies and run `qvr lock`. The package has no registry release. From a client in the workspace's examples directory, use `attention = { path = "../../packages/attention" }` in the manifest's `[dependencies]` table. Import `attention as A` and call `A.context[n,s,k,v](queries, keys, values, visible)` for a query length of `n`, source length of `s`, key width of `k` and value width of `v`.
 
 See the [checked visibility example](src/attention/examples/visibility.qvr.md) for a complete call.
 
@@ -35,7 +35,7 @@ Run `qvr lock`, `qvr build --offline` and `qvr test --no-cache src` from this di
 
 ## Versions
 
-The initial development version is 0.1.0, unpublished and tested with Quivers 0.95.0. See the [changelog](CHANGELOG.md) for user-visible changes.
+The initial development version is 0.1.0, unpublished and tested with Quivers 0.96.0. See the [changelog](CHANGELOG.md) for user-visible changes.
 
 ## License
 

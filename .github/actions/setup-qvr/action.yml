@@ -21,5 +21,5 @@ runs:
       shell: bash
       working-directory: workspaces/neural-models
       run: |
-        uv pip install 'quivers==0.95.0' pytest ../../lm
+        uv pip install 'quivers==0.96.0' pytest ../../lm
         uv pip check

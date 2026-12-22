@@ -34,7 +34,7 @@ define evaluate(x : Real) : Real !{scale,offset} =
 The generator emits the quoted entry itself and a computation on its
 derived record. Thus the compiler checks the body against the very row
 that determined the fields. The quotation is a declaration in the
-[Quivers 0.95.0 meta language, Splices and quoted declarations](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
+[Quivers 0.96.0 meta language, Splices and quoted declarations](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#splices-and-quoted-declarations).
 The record syntax comes from the [meta prelude](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/meta-and-deriving.md#the-meta-prelude).
 The catalogue lists `offset`, `unused` and `scale` in that order, which
 differs from the order of the row.

@@ -4,7 +4,7 @@ A decoder can give each layer its own parameters, share only its attention banks
 
 ## Getting started
 
-Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. It requires Python 3.14 and Quivers 0.95.0 and is available from the workspace checkout, with no registry release. To use this checkout from a sibling workspace member, add the local dependency below to its manifest.
+Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. It requires Python 3.14 and Quivers 0.96.0 and is available from the workspace checkout, with no registry release. To use this checkout from a sibling workspace member, add the local dependency below to its manifest.
 
 ```toml
 [dependencies]
@@ -38,7 +38,7 @@ From this package directory, run `qvr lock` on a fresh checkout, then `qvr build
 
 ## Versions
 
-Version 0.1.0 is in development against Quivers 0.95.0. Use the workspace checkout. The [changelog](CHANGELOG.md) records pending changes.
+Version 0.1.0 is in development against Quivers 0.96.0. Use the workspace checkout. The [changelog](CHANGELOG.md) records pending changes.
 
 ## License
 

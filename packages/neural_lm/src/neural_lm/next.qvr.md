@@ -20,7 +20,7 @@ export define readout[n : Nat, d : Nat, v : Nat](hidden : Real[Fin n, Fin d], ou
 
 ## Aligned log probabilities
 
-`symbol` gives the log probability of one ID under one row of logits. `aligned` applies the same normalization along the vocabulary axis of each row and selects the ID at the corresponding position. The targets must already be shifted into prediction alignment. For instance, the row after a start marker scores the first token, and the row after the last token scores the stop decision when the stopping law requires one. Both operations assume in-range IDs and finite logits. [Quivers 0.95.0, *Axes, order statistics, and compaction*, “Scans and orderings”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#scans-and-orderings).
+`symbol` gives the log probability of one ID under one row of logits. `aligned` applies the same normalization along the vocabulary axis of each row and selects the ID at the corresponding position. The targets must already be shifted into prediction alignment. For instance, the row after a start marker scores the first token, and the row after the last token scores the stop decision when the stopping law requires one. Both operations assume in-range IDs and finite logits. [Quivers 0.96.0, *Axes, order statistics, and compaction*, “Scans and orderings”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#scans-and-orderings).
 
 ```qvr
 export define symbol[v : Nat](logits : Real[Fin v], id : Int) : Real !{} =

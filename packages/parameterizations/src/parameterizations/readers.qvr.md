@@ -51,10 +51,37 @@ test "two uses share the left binding and the middle use sees the right binding"
 test "changing just the right binding changes only its position" =
     expect bind_both(3, 4) == 343
 
-# The law that every request within one binding receives the bound value is a
-# property over drawn values. An effect_law cannot state it for `reading`: the
-# checker refuses a law whose handler is generic in the interface's type
-# parameter, here `Reader[A]` against the instance's `Reader[Int]`.
+```
+
+At a Boolean instance, QVR can check the equation that two successive reads agree under `reading` by exhausting the possible bindings. Agreement alone would allow a handler to ignore its binding and always return the same constant. Thus we also test that the answer equals the binding for each Boolean, and we check the corresponding property over drawn integers.
+
+```qvr
+instance flag : Reader[Bool]
+
+define flag_twice() : Bool !{flag} =
+    let first <- perform flag.ask()
+    let second <- perform flag.ask()
+    return first == second
+
+define agreed() : Bool !{} =
+    return true
+
+effect_law same_flag [instance=flag, operations=[ask], left=flag_twice, right=agreed]
+
+define bound_flag(value : Bool) : Bool !{} =
+    handle flag with reading[Bool, Bool](value) in
+        flag_twice()
+
+define read_flag(value : Bool) : Bool !{} =
+    handle flag with reading[Bool, Bool](value) in
+        perform flag.ask()
+
+test "two reads agree and each returns the binding" =
+    expect bound_flag(false)
+    expect bound_flag(true)
+    expect read_flag(false) == false
+    expect read_flag(true)
+
 define asked_twice(value : Int) : Bool !{} =
     handle left with reading[Int, Bool](value) in
         let first <- perform left.ask()

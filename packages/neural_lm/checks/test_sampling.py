@@ -106,7 +106,7 @@ define drawn(j : Int) : Int !{S.random} =
     code(word)
 
 define draws() : Int[Fin DRAWS] !{S.random} =
-    let runs = for j : Fin DRAWS. j
+    let runs = for j : Fin DRAWS. int(j)
     traverse(runs, j -> drawn(j))
 
 define scored(size : Int, a : Int, b : Int) : D.Option[Real] !{} =

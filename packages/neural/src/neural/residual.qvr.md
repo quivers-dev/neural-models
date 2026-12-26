@@ -2,7 +2,7 @@
 
 A residual update changes a state while preserving its carrier. Let a branch $B$ take a parameter $p$ and a state $x$ to an update $B(p,x)$. For vector addition the residual result is $x+B(p,x)$, but a client can also specify another way of combining a state with an update. The residual computation has the same parameter family as its branch. For the construction of models by assigning parameterized computations to generators, see [Gavranović (2020, §§2.3–2.4)](https://doi.org/10.4204/EPTCS.323.15).
 
-The signature `Combine` declares the state type `T`, a pure operation on two values of that type, and a zero update. Its law `right_unit` states the usual reading of a zero update as the identity, `combine(x, zero) = x`, and every module that matches `Combine` is checked against it.
+The signature `Combine` declares the state type `T`, a pure operation on two values of that type, and a zero update. Its law `right_unit` states the usual reading of a zero update as the identity, `combine(x, zero()) = x`, and every module that matches `Combine` is checked against it.
 
 `Residual(A,B)` takes a parameterized model `B`, in the sense of `parameterizations.models`, with input and output both equal to `A.T`. Its `apply` returns `A.combine(x, B.apply(p, x))`, as [the effect-polymorphic `residual`](../neural.qvr.md) does for a branch passed as a value. QVR checks the equalities of the three state types through [module signature refinements](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/signatures-and-functors.md#sharing).
 
@@ -14,7 +14,7 @@ export signature Combine
     define zero() : T !{}
     define combine(x : T, update : T) : T !{}
     equations
-        right_unit : combine(x, zero) = x
+        right_unit : combine(x, zero()) = x
 
 export module Residual(A : Combine, B : M.Model with family Input = A.T with family Output = A.T)
     export family P : Type = B.P

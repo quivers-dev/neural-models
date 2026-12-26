@@ -64,6 +64,20 @@ jobs:
           PYTEST_ADDOPTS: ${{ matrix.member == 'generation' && '../../demos/generation/tests/test_live.py' || '' }}
         run: qvr ci source --member "${{ matrix.member }}"
 
+  candidate:
+    name: Check transformers with the 0.99.0 candidate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+        with:
+          candidate: "true"
+      - run: qvr ci source --member transformers
+
   demos:
     name: Exercise ${{ matrix.suite }}
     if: github.event_name != 'release'

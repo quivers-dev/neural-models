@@ -76,7 +76,7 @@ The [score example](examples/context.qvr.md) generates and checks a computation 
 
 ## Checking the projection
 
-The static assertion below covers five cases: (i) the empty row, which must produce the empty record; (ii) a duplicated catalog label; (iii) a duplicated row entry; (iv) a row entry missing from the catalog; and (v) an open effect row. Each refusal is compared with its exact message. The duplicate catalog case uses an empty row, since a check restricted to the requested fields would not detect that ambiguity.
+The static assertion below covers six cases: (i) the empty row, which must produce the empty record; (ii) a duplicated catalog label; (iii) a duplicated row entry; (iv) a row entry missing from the catalog; (v) an open effect row, and (vi) two distinct labels requested in the opposite order from the catalog. Each refusal is compared with its exact message. The duplicate catalog case uses an empty row, since a check restricted to the requested fields would not detect that ambiguity.
 
 ```qvr
 meta define try_context(row : SynRow, catalogue : Seq[SynLabeled]) : Outcome[SynType] !{} =
@@ -91,6 +91,20 @@ meta define refuses_context(row : SynRow, catalogue : Seq[SynLabeled], reason : 
             return message == reason
         Produced(_) =>
             return false
+
+meta define ordered_pair() : Bool !{} =
+    let w = LabeledType("w", TypeName("Int"))
+    let b = LabeledType("b", TypeName("Real"))
+    let fields = SeqCons(w, SeqCons(b, SeqNil))
+    let keys = SeqCons("b", SeqCons("w", SeqNil))
+    let result <- try_context(RowClosed(keys), fields)
+    case result
+        Produced(TypeRecord(TypeRowClosed(SeqCons(LabeledType(first, TypeName(a)), SeqCons(LabeledType(second, TypeName(bty)), SeqNil))))) =>
+            return first == "b" && a == "Real" && second == "w" && bty == "Int"
+        _ =>
+            return false
+
+static assert ordered_pair()
 
 meta define checks() : Bool !{} =
     let key = LabeledType("w", TypeName("Int"))

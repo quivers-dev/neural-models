@@ -31,6 +31,24 @@ export define weights[n : Nat, s : Nat](scores : Real[Fin n, Fin s], mask : Bool
     return for i : Fin n, j : Fin s. mass[i,j] / select(totals[i] > 0.0, totals[i], 1.0)
 ```
 
+We can test the row law at width three by drawing the scores and the mask independently. A hidden position must receive zero mass even if its score exceeds all the visible scores.
+
+```qvr
+define row_law(a : Real, b : Real, c : Real, x : Bool, y : Bool, z : Bool) : Bool !{} =
+    let w <- weights[1,3]([[a,b,c]], [[x,y,z]])
+    let valid = w[0,0] >= 0.0 && w[0,1] >= 0.0 && w[0,2] >= 0.0
+    let visible = (x || w[0,0] == 0.0) && (y || w[0,1] == 0.0) && (z || w[0,2] == 0.0)
+    let mass = w[0,0] + w[0,1] + w[0,2]
+    let target = select(x || y || z, 1.0, 0.0)
+    return valid && visible && abs(mass - target) < 1e-10
+
+property "a row has unit mass exactly when some key is visible" [numbers=float64] forall (a : Real, b : Real, c : Real, x : Bool, y : Bool, z : Bool) =
+    expect row_law(a, b, c, x, y, z)
+
+test "an invisible maximum cannot suppress a visible key" [numbers=float64] =
+    expect row_law(1000.0, -1000.0, 0.0, false, true, false)
+```
+
 ## Applying a head
 
 `context` receives already projected queries, keys and values. It divides each dot product by the square root of the key width and multiplies the normalized scores by the value matrix. A caller that chooses a different score function can multiply the output of `weights` by that same value matrix. See [Vaswani et al. (2017, §3.2.1, eq. (1))](https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=4).

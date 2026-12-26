@@ -29,6 +29,17 @@ Rotate each query and key once. A [cached key](cache.qvr.md) is stored
 after rotation at its original position, and so it needs no further rotation
 when a later query has a different offset.
 
+The next property rotates two distinct vectors at independently chosen positions. It compares their inner product to the one obtained by leaving the first vector fixed and rotating the second by the difference in position.
+
+```qvr
+define dot_at(p : Int, s : Int) : Real !{} =
+    let pair <- rotate[2,1]([[[1.0, 2.0]], [[3.0, -4.0]]], [p, s], [0.25])
+    return pair[0,0,0] * pair[1,0,0] + pair[0,0,1] * pair[1,0,1]
+
+property "the inner product depends only on relative position" [numbers=float64] forall (p : Int, s : Int) =
+    expect dot_at(p, s) == dot_at(0, s - p) within 1e-10
+```
+
 ## References
 
 - Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł., & Polosukhin, I. (2017). Attention is all you need. *Advances in Neural Information Processing Systems*, 30. [proceedings.neurips.cc](https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html)

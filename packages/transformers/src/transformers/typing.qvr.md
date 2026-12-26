@@ -24,4 +24,6 @@ export judgment TypeOf(t : Net in, ty : Shape in, result : Shape out)
     rule repeat : TypeOf(f, a, a) |- TypeOf(Twice(f), a, a)
 ```
 
+`TypeOf` checks a schedule before a client chooses a particular model. Its proof records the order in which the shapes compose. The client still has to instantiate the functors and choose the parameter records, as the [layers example](examples/layers.qvr.md) does for a stack followed by a readout.
+
 The [typing check](../../checks/test_typing.py) infers the output shape of eight schedules from hidden rows: the readout alone and three block stacks followed by a readout give scores, a repeated block and two blocks in sequence give hidden rows, and a repeated readout and a readout followed by a block have no type. It also checks that a block does not take scores as input.

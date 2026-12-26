@@ -128,6 +128,37 @@ export view tie : Looped -> Stacked
     twice(p,x) => stack(p,p,x)
 ```
 
+The checker of theory models enumerates finite carriers. We can thus instantiate `Stacked` at an affine map of Booleans that either complements the input or sets it to true. These two updates do not commute. `BooleanLayers` interprets `stack` by passing two entries to `Stack(BooleanAffine)`, and its reduct `TiedLayers` interprets `twice` by repeating the parameter.
+
+```qvr
+module BooleanAffine : Model
+    export family P : Type = Bool
+    export family Input : Type = Bool
+    export family Output : Type = Bool
+    export define apply(p : Bool, x : Bool) : Bool !{} =
+        return p || x == false
+
+module BooleanStack = Stack(BooleanAffine)
+module BooleanTwice = Twice(BooleanAffine)
+
+define boolean_step(p : Bool, x : Bool) : Bool !{} =
+    BooleanAffine.apply(p, x)
+
+define boolean_layers(p : Bool, q : Bool, x : Bool) : Bool !{} =
+    BooleanStack.apply(D.Cons(p, D.Cons(q, D.Nil)), x)
+
+model BooleanLayers of Stacked
+    P = Bool
+    X = Bool
+    step = boolean_step
+    stack = boolean_layers
+
+model TiedLayers = reduct BooleanLayers along tie
+
+property "the reduct agrees with two applications of one Boolean update" forall (p : Bool, x : Bool) =
+    expect boolean_layers(p, p, x) == BooleanTwice.apply(p, x)
+```
+
 The properties below relate these functors at an affine map of the integers, whose applications neither commute nor are idempotent: tied depth is a stack of copies, two separate stages are a stack of two entries, and stacking two lists one after the other is stacking their concatenation. Each property is checked over drawn integers and drawn lists of integers at this one map.
 
 The test that follows them checks the order and the boundary cases at values computed by hand. The empty stack returns its input $5$, the parameters $1$ and then $10$ send $3$ to $2(2\cdot 3+1)+10=24$, three tied copies of $1$ send $0$ to $7$, and a count of zero or of $-2$ leaves $4$ unchanged.

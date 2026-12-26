@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import torch
 import torch.nn.functional as F
+from quivers import __version__
 from quivers.dsl import loads
 
 PACKAGES = Path(__file__).resolve().parents[2]
@@ -251,8 +252,8 @@ def test_projected_history(client):
 def ordered(client, state, position, segment, active):
     """Run the package's ordering check on the reference machine.
 
-    The compiled step cannot check the ordering itself, so a host checks it
-    with ``attention.cache.ordered_banks`` before each compiled call.
+    Quivers 0.98 needs a separate guard for the compiled step. The
+    compiled ``checked`` client in 0.99 makes this decision itself.
 
     Parameters
     ----------
@@ -291,13 +292,13 @@ def test_compiled_step(client):
     assert ordered(client, state, 0, 1, False)
 
 
-def checked(client, state, params, i, assignment, position, segment=1, active=True):
-    """Run ``checked_step`` for row ``i`` on the reference machine.
+def checked(advance, state, params, i, assignment, position, segment=1, active=True):
+    """Run ``checked_step`` for row ``i`` with either implementation.
 
     Parameters
     ----------
-    client : quivers module
-        The loaded client.
+    advance : callable
+        The checked transition of the loaded client.
     state : quivers record
         The bank history.
     params : tuple of torch.Tensor
@@ -317,38 +318,48 @@ def checked(client, state, params, i, assignment, position, segment=1, active=Tr
         The step's state, acceptance and output.
     """
     x, q, key, val, out, a, b, up, down = params
-    return client.run(
-        "checked", state, 19, x[i : i + 1], q, key, val, out, assignment,
+    return advance(
+        state, 19, x[i : i + 1], q, key, val, out, assignment,
         position, segment, active, False, a, b, up, down,
-    ).value
+    )
 
 
-def test_checked_step_refuses_an_out_of_order_token(client):
+@pytest.mark.parametrize(
+    "compiled", [False, True] if tuple(map(int, __version__.split(".")[:2])) >= (0, 99) else [False]
+)
+def test_checked_step_refuses_an_out_of_order_token(client, compiled):
     """Refuse a repeated or earlier position in a segment, and pass every other step to ``step``.
 
     Parameters
     ----------
     client : quivers module
         The loaded client.
+    compiled : bool
+        Exercise the tensor entry with the ordering guard in the graph.
     """
+    def reference(*args):
+        return client.run("checked", *args).value
+
+    advance = client.compile_tensor("checked") if compiled else reference
     params = leaves(3)
+    tol = dict(rtol=1e-10, atol=1e-11) if compiled else dict(rtol=0.0, atol=0.0)
     assignment = torch.tensor([1, 0, 0, 1])
     history = client.run("start", 19).value
-    first = checked(client, history, params, 0, assignment, 4)
+    first = checked(advance, history, params, 0, assignment, 4)
     plain = step(client, history, params, 0, assignment, 4)
     assert first.field("accepted") and plain.field("accepted")
-    torch.testing.assert_close(first.field("output"), plain.field("output"), rtol=0.0, atol=0.0)
+    torch.testing.assert_close(first.field("output"), plain.field("output"), **tol)
     state = first.field("state")
     for position in (4, 3):
-        refused = checked(client, state, params, 1, assignment, position)
+        refused = checked(advance, state, params, 1, assignment, position)
         assert not refused.field("accepted")
         torch.testing.assert_close(refused.field("output"), torch.zeros(1, 8, dtype=torch.float64), rtol=0.0, atol=0.0)
         for field in ("positions", "segments", "valid", "keys", "values"):
             assert torch.equal(torch.as_tensor(refused.field("state").field(field)), torch.as_tensor(state.field(field)))
         assert refused.field("state").field("cursor") == state.field("cursor")
         assert step(client, state, params, 1, assignment, position).field("accepted")
-    later = checked(client, state, params, 1, assignment, 5)
+    later = checked(advance, state, params, 1, assignment, 5)
     assert later.field("accepted")
-    torch.testing.assert_close(later.field("output"), step(client, state, params, 1, assignment, 5).field("output"), rtol=0.0, atol=0.0)
-    assert checked(client, state, params, 1, assignment, 3, segment=2).field("accepted")
-    assert checked(client, state, params, 1, assignment, 3, active=False).field("accepted")
+    torch.testing.assert_close(later.field("output"), step(client, state, params, 1, assignment, 5).field("output"), **tol)
+    assert checked(advance, state, params, 1, assignment, 3, segment=2).field("accepted")
+    assert checked(advance, state, params, 1, assignment, 3, active=False).field("accepted")

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import torch
+from quivers import __version__
 from quivers.dsl import loads
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -56,6 +57,10 @@ module Heads = Models.Attention(Shape)
 module Feed = Models.PositionWise(Shape)
 module Block = Models.Block(Add, Heads, Feed)
 module Deep = M.Stack(Block)
+
+define applied(p : Layer, x : X, mask : Visible) : X !{} =
+    let out <- Block.apply(p, {rows=x, mask=mask})
+    return out.rows
 
 define composed(first : Layer, second : Layer, x : X, mask : Visible) : X !{} =
     let y <- Deep.apply(Std.Cons(first, Std.Cons(second, Std.Nil)), {rows = x, mask = mask})
@@ -247,6 +252,15 @@ def test_block_and_readout(client):
     compiled = client.compile_tensor("block")
     for actual in (client.run("block", *arguments).value, compiled(*arguments)):
         check(actual, oracle_block(x, p, mask, a, b, u, w), leaves, seed)
+    layer = record(p, (a, b, u, w))
+    actual = client.run("applied", layer, x, mask).value
+    check(actual, oracle_block(x, p, mask, a, b, u, w), leaves, seed)
+    if tuple(map(int, __version__.split(".")[:2])) >= (0, 99):
+        nested = client.compile_tensor("applied")
+        # A single prepared closure reads both parameter groups on each call.
+        for rows in (x, -x):
+            actual = nested(layer, rows, mask)
+            check(actual, oracle_block(rows, p, mask, a, b, u, w), leaves, seed)
     e = leaf((5, 8), gen)
     ids = torch.tensor([2, 2, 4])
     check(

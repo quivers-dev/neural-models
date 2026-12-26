@@ -158,7 +158,7 @@ both banks. Thus a single cursor suffices for the entire collection.
 `empty_banks` allocates $g$ banks of capacity $n$. Each call to
 `append_banks` receives the projections of a single token with its
 length-one sequence axis intact and writes the same slot in every bank.
-A separate [assignment](banks.qvr.md) determines which heads read each bank. Unlike `append`, `append_banks` does not check that positions increase within a segment, because the compiled incremental step cannot branch on a reduction over the stored positions. `ordered_banks` is that check, the one `append` makes, read from a bank history; `transformers.block.checked_step` refuses an out-of-order token with it.
+A separate [assignment](banks.qvr.md) determines which heads read each bank. The caller of `append_banks` must establish that positions increase within each segment. A caller that receives positions from another computation can use `ordered_banks` to check them. The decoder’s `transformers.block.checked_step` makes this check before appending, so a refusal leaves the history unchanged.
 
 ```qvr
 export family Banks[n : Nat, g : Nat, k : Nat, v : Nat] : Type = {keys : Real[Fin g, Fin n, Fin k], values : Real[Fin g, Fin n, Fin v], valid : Bool[Fin n], positions : Int[Fin n], segments : Int[Fin n], used : Int, cursor : Int, revision : Int}
@@ -173,12 +173,6 @@ export define empty_banks[n : Nat, g : Nat, k : Nat, v : Nat](revision : Int) : 
 define write_slot[n : Nat, g : Nat, d : Nat](old : Real[Fin g, Fin n, Fin d], new_row : Real[Fin g, Fin 1, Fin d], slot : Int) : Real[Fin g, Fin n, Fin d] !{} =
     return for b : Fin g, i : Fin n, j : Fin d. select(int(i) == slot, new_row[b,0,j], old[b,i,j])
 
-# `append_banks` omits the ordering check of `append`. `Program.compile_tensor`,
-# which compiles the decoder's incremental step, refuses every tried form of
-# that check: the sum reduction of `increasing` ("unsupported tensor term
-# Reduction"), an `amax` over a masked comprehension ("expected a nonempty
-# static tensor") and a comparison of such a maximum ("unsupported primitive
-# lt_real"). Until it accepts one, the two histories differ in this check.
 export define ordered_banks[n : Nat, g : Nat, k : Nat, v : Nat](state : Banks[n,g,k,v], position : Int, segment : Int, active : Bool) : Bool !{} =
     increasing[n](state.valid, state.segments, state.positions, position, segment, active)
 

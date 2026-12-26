@@ -39,14 +39,9 @@ export define feed[n : Nat, w : Nat, f : Nat](p : FeedForward[nat_add(w, 1),f], 
 export define add[n : Nat, d : Nat](x : Real[Fin n, Fin d], update : Real[Fin n, Fin d]) : Real[Fin n, Fin d] !{} =
     return x + update
 
-# The two residual steps are written first-order, as `add(x, branch(p, x))`,
-# and the branches take two flat records. `Program.compile_tensor`, which
-# compiles the block, the projected-history read and the incremental step,
-# refuses a call that passes a computation as a value, as `neural.residual`
-# does ("unsupported tensor term Lambda"), a `where`-local definition
-# ("unsupported computation LetRec"), and a record argument or a record whose
-# fields are records ("expected a nonempty static tensor", "expected a record
-# of tensor parameters").
+# Keep the two branch arguments separate for clients compiled with Quivers
+# 0.98. The Block functor in transformers.models consumes the nested record
+# directly and passes each branch and its combination to neural.residual.
 export define decode[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin n, Fin nat_add(w, 1)], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
     let a <- attend[n,w,k,v,h,g](heads, x, mask)
     let y <- add(x, a)
@@ -69,7 +64,6 @@ that depends on position. The residual paths and the position-wise branch are
 the same as in `decode`; the attention branch reads the projected queries and history in place of the block's input.
 
 ```qvr
-# The residual steps are first-order for the reason given at `decode`.
 export define from_banks[n : Nat, s : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](ffn : FeedForward[nat_add(w, 1),f], out : Real[Fin h, Fin v, Fin nat_add(w, 1)], assignment : Int[Fin h], x : Real[Fin n, Fin nat_add(w, 1)], qs : Real[Fin h, Fin n, Fin k], ks : Real[Fin g, Fin s, Fin k], vs : Real[Fin g, Fin s, Fin v], mask : Bool[Fin n, Fin s]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
     let a <- A.mix(qs,ks,vs,out,assignment,mask)
     let y <- add(x, a)
@@ -109,7 +103,7 @@ An accepted padding token, by contrast, occupies a slot, and its attention
 update vanishes while both residual paths remain active. A zero output can
 come from an accepted step as well as from a refusal.
 
-`checked_step` is `step` with the ordering precondition checked: it refuses an active token whose position is at or before a valid stored position of its segment, as `append` does, and otherwise returns what `step` returns. `Program.compile_tensor` refuses the check (the reduction in `C.ordered_banks`), so a host that compiles `step` calls `C.ordered_banks` on the reference machine before each compiled call.
+`checked_step` refuses an active token whose position is at or before a valid stored position of its segment, as `append` does. Otherwise it returns the result of `step`. A Quivers 0.98 client that compiles `step` must first run `C.ordered_banks` on the reference machine. The 0.99 compiler candidate can compile `checked_step` directly. In either case, the ordering check uses the positions and segments as they stood before the proposed append.
 
 ```qvr
 export define checked_step[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin 1, Fin nat_add(w, 1)], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin nat_add(w, 1)]} !{} =

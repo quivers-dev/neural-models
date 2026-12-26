@@ -2,11 +2,12 @@
 
 A client composes a decoder from parameterized models: residual steps over the attention and position-wise branches, a block of the two steps in sequence, a stack of blocks and a readout. This module states each piece once, for any dimensions. The signature `Shape` names the dimensions as finite types: the rows of the stream, its width, the query and value widths, the heads and banks of the attention branch, the hidden width of the position-wise branch and the vocabulary. To normalize a row, we also need a choice of normalization at that width. `Normalized` extends `Shape` with this operation. Thus a client can choose the normalization once for both branches. In the instances below, QVR checks the positive width when we specialize `Norm.rms`. Each branch returns a `Model` of the [parameterizations package](../../../parameterizations/src/parameterizations/models.qvr.md), whose parameters are the records of the [block module](block.qvr.md) at those dimensions and whose computation calls that module's operations, with the dimension arguments inferred from the parameter types.
 
-The residual stream carries the hidden rows together with the visibility matrix, which every layer reads and none changes. `Add` combines a stream with an update by adding the update's rows and keeping the stream's mask, and it satisfies the right-unit law of [`Combine`](../../../neural/src/neural/residual.qvr.md). `Block(A, F, G)` applies the residual step of `F` and then that of `G`, combining by `A`, which is `Sequential(Residual(A, F), Residual(A, G))` written in one body: a functor body cannot yet apply `Residual`, whose parameter signature carries a law, so the two steps are written first-order.
+The residual stream carries the hidden rows together with the visibility matrix, which every layer reads and none changes. `Add` combines a stream with an update by adding the update's rows and keeping the stream's mask, and it satisfies the right-unit law of [`Combine`](../../../neural/src/neural/residual.qvr.md). `Block(A, F, G)` passes each branch and `A.combine` to [`neural.residual`](../../../neural/src/neural.qvr.md). Its first call uses `p.left` and its second `p.right`. The computation thus agrees with `Sequential(Residual(A, F), Residual(A, G))`, as we check below.
 
 ```qvr
 import neural.residual as R
 import parameterizations.models as M
+import neural as N
 import neural.normalization as Norm
 import transformers.block as B
 import transformers.decoder as Out
@@ -70,10 +71,8 @@ export module Block(A : R.Combine, F : M.Model with family Input = A.T with fami
     export family Input : Type = A.T
     export family Output : Type = A.T
     export define apply(p : P, x : Input) : Output !{} =
-        let u <- F.apply(p.left, x)
-        let y <- A.combine(x, u)
-        let w <- G.apply(p.right, y)
-        A.combine(y, w)
+        let y <- N.residual[F.P, A.T, A.T](F.apply, A.combine, p.left, x)
+        N.residual[G.P, A.T, A.T](G.apply, A.combine, p.right, y)
 ```
 
 The tests fix three rows of width four, two heads sharing one bank of width two, a hidden width of three and five vocabulary scores. At parameters given by formulas in the indices, so that no two heads or projections coincide, the block of the two branches equals `decode`, and it equals `Sequential` of the two `Residual` steps for the same parameters; the readout equals `readout` of the stream's rows.

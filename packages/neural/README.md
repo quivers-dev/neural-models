@@ -4,7 +4,7 @@ A model over sequences of feature vectors is assembled from operations whose ten
 
 ## Getting started
 
-This library applies when a model needs a projection, a feature normalization, or a residual update whose tensor dimensions are checked statically. It requires Python 3.14 and Quivers 0.96.0 and is available from the workspace checkout, with no registry release. To depend on the local copy from another workspace member, add the following to its manifest.
+This library applies when a model needs a projection, a feature normalization, or a residual update whose tensor dimensions are checked statically. It requires Python 3.14 and Quivers 0.98.0 and is available from the workspace checkout, with no registry release. To depend on the local copy from another workspace member, add the following to its manifest.
 
 ```toml
 [dependencies]
@@ -40,7 +40,7 @@ Run `python -m pytest -q checks` for the host checks, which use CPU tensors and 
 
 ## Versions
 
-Version 0.1.0 targets Quivers 0.96.0 and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
+Version 0.1.0 targets Quivers 0.98.0 and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
 
 ## License
 

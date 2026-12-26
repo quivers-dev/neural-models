@@ -12,14 +12,14 @@ import transformers.decoder as Out
 
 #! The dimensions of a decoder, as finite types.
 export signature Shape
-    family Rows : Type
-    family Width : Type
-    family Key : Type
-    family Value : Type
-    family Heads : Type
-    family Banks : Type
-    family Hidden : Type
-    family Vocabulary : Type
+    family Rows : FinSet
+    family Width : FinSet
+    family Key : FinSet
+    family Value : FinSet
+    family Heads : FinSet
+    family Banks : FinSet
+    family Hidden : FinSet
+    family Vocabulary : FinSet
 
 #! A residual stream: hidden rows and the visibility matrix that every layer reads.
 export module Add(S : Shape)
@@ -90,22 +90,22 @@ module Layer = Block(Stream, Heads, Feed)
 module Composed = M.Sequential(R.Residual(Stream, Heads), R.Residual(Stream, Feed))
 
 define heads() : B.Attention[4,2,2,2,1] !{} =
-    let gain = for i : Fin 4. 1.0 + 0.1 * real(i)
-    let query = for a : Fin 2, i : Fin 4, j : Fin 2. 0.3 * real(i) - 0.2 * real(j) + 0.5 * real(a) - 0.4
-    let key = for b : Fin 1, i : Fin 4, j : Fin 2. 0.2 * real(i * j) - 0.1 * real(i) + 0.3
-    let value = for b : Fin 1, i : Fin 4, j : Fin 2. 0.25 * real(i) - 0.5 * real(j) + 0.1
-    let out = for a : Fin 2, j : Fin 2, i : Fin 4. 0.2 * real(a + 1) * real(j) - 0.15 * real(i) + 0.05
+    let gain = for i : Fin 4. 1.0 + 0.1 * real(int(i))
+    let query = for a : Fin 2, i : Fin 4, j : Fin 2. 0.3 * real(int(i)) - 0.2 * real(int(j)) + 0.5 * real(int(a)) - 0.4
+    let key = for b : Fin 1, i : Fin 4, j : Fin 2. 0.2 * real(int(i) * int(j)) - 0.1 * real(int(i)) + 0.3
+    let value = for b : Fin 1, i : Fin 4, j : Fin 2. 0.25 * real(int(i)) - 0.5 * real(int(j)) + 0.1
+    let out = for a : Fin 2, j : Fin 2, i : Fin 4. 0.2 * real(int(a) + 1) * real(int(j)) - 0.15 * real(int(i)) + 0.05
     return {gain = gain, query = query, key = key, value = value, out = out, assignment = [0, 0]}
 
 define feed() : B.FeedForward[4,3] !{} =
-    let gain = for i : Fin 4. 1.0 - 0.05 * real(i)
-    let up = for i : Fin 4, j : Fin 3. 0.3 * real(i) - 0.4 * real(j) + 0.2
-    let down = for j : Fin 3, i : Fin 4. 0.1 * real(i + j) - 0.25
+    let gain = for i : Fin 4. 1.0 - 0.05 * real(int(i))
+    let up = for i : Fin 4, j : Fin 3. 0.3 * real(int(i)) - 0.4 * real(int(j)) + 0.2
+    let down = for j : Fin 3, i : Fin 4. 0.1 * real(int(i) + int(j)) - 0.25
     return {gain = gain, up = up, down = down}
 
 define stream() : Stream.T !{} =
-    let x = for i : Fin 3, j : Fin 4. 0.3 * real(i) - 0.2 * real(j * i) + 0.1 * real(j)
-    let mask = for i : Fin 3, j : Fin 3. j <= i
+    let x = for i : Fin 3, j : Fin 4. 0.3 * real(int(i)) - 0.2 * real(int(j) * int(i)) + 0.1 * real(int(j))
+    let mask = for i : Fin 3, j : Fin 3. int(j) <= int(i)
     return {rows = x, mask = mask}
 
 define decode_gap() : Real !{} =
@@ -126,7 +126,7 @@ define composed_gap() : Real !{} =
 
 define readout_gap() : Real !{} =
     let s <- stream()
-    let w = for i : Fin 4, j : Fin 5. 0.1 * real(i) - 0.2 * real(j) + 0.05 * real(i * j)
+    let w = for i : Fin 4, j : Fin 5. 0.1 * real(int(i)) - 0.2 * real(int(j)) + 0.05 * real(int(i) * int(j))
     let y <- Scores.apply(w, s)
     let z <- Out.readout[3,4,5](s.rows, w)
     return amax(amax(abs(y - z)))

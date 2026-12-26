@@ -49,7 +49,7 @@ module Shift : M.Model
     export family Input : Type = Rows
     export family Output : Type = Rows
     export define apply(p : Real, x : Rows) : Rows !{} =
-        return for i : Fin 2, j : Fin 3. p * x[i, j] + real(j)
+        return for i : Fin 2, j : Fin 3. p * x[i, j] + real(int(j))
 
 module Skip = Residual(Add, Shift)
 module Counted = Residual(Doubled, Shift)

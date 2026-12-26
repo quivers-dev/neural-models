@@ -37,17 +37,17 @@ The functions below fix two parameter records, `first` and `second`, by formulas
 
 ```qvr
 define heads(scale : Real) : Heads !{} =
-    let gain = for i : Fin 4. 1.0 + 0.1 * real(i)
-    let query = for a : Fin 2, i : Fin 4, j : Fin 2. scale * (0.3 * real(i) - 0.2 * real(j) + 0.5 * real(a) - 0.4)
-    let key = for b : Fin 1, i : Fin 4, j : Fin 2. scale * (0.2 * real(i * j) - 0.1 * real(i) + 0.3)
-    let value = for b : Fin 1, i : Fin 4, j : Fin 2. scale * (0.25 * real(i) - 0.5 * real(j) + 0.1)
-    let out = for a : Fin 2, j : Fin 2, i : Fin 4. scale * (0.2 * real(a + 1) * real(j) - 0.15 * real(i) + 0.05)
+    let gain = for i : Fin 4. 1.0 + 0.1 * real(int(i))
+    let query = for a : Fin 2, i : Fin 4, j : Fin 2. scale * (0.3 * real(int(i)) - 0.2 * real(int(j)) + 0.5 * real(int(a)) - 0.4)
+    let key = for b : Fin 1, i : Fin 4, j : Fin 2. scale * (0.2 * real(int(i) * int(j)) - 0.1 * real(int(i)) + 0.3)
+    let value = for b : Fin 1, i : Fin 4, j : Fin 2. scale * (0.25 * real(int(i)) - 0.5 * real(int(j)) + 0.1)
+    let out = for a : Fin 2, j : Fin 2, i : Fin 4. scale * (0.2 * real(int(a) + 1) * real(int(j)) - 0.15 * real(int(i)) + 0.05)
     return {gain = gain, query = query, key = key, value = value, out = out, assignment = [0, 0]}
 
 define feed(scale : Real) : Feed !{} =
-    let gain = for i : Fin 4. 1.0 - 0.05 * real(i)
-    let up = for i : Fin 4, j : Fin 3. scale * (0.3 * real(i) - 0.4 * real(j) + 0.2)
-    let down = for j : Fin 3, i : Fin 4. scale * (0.1 * real(i + j) - 0.25)
+    let gain = for i : Fin 4. 1.0 - 0.05 * real(int(i))
+    let up = for i : Fin 4, j : Fin 3. scale * (0.3 * real(int(i)) - 0.4 * real(int(j)) + 0.2)
+    let down = for j : Fin 3, i : Fin 4. scale * (0.1 * real(int(i) + int(j)) - 0.25)
     return {gain = gain, up = up, down = down}
 
 define first() : Parameters !{} =
@@ -71,7 +71,7 @@ define input() : Stream !{} =
     return {rows = rows, mask = mask}
 
 define readout() : Real[Fin 4, Fin 5] !{} =
-    return for i : Fin 4, j : Fin 5. 0.1 * real(i) - 0.2 * real(j) + 0.3
+    return for i : Fin 4, j : Fin 5. 0.1 * real(int(i)) - 0.2 * real(int(j)) + 0.3
 
 define identity_gap() : Real !{} =
     let p <- silent()

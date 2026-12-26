@@ -8,7 +8,7 @@ Two calls with different inputs should be able to use the same parameter. A call
 
 ```qvr
 export effect Reader[A : Type]
-    ask : Unit -> A
+    ask : A
 ```
 
 ## Binding a value

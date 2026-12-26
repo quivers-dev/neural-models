@@ -4,7 +4,7 @@ A parameter map lets a client change the quantities it learns while keeping the 
 
 ## Getting started
 
-Use Quivers 0.96.0 with Python 3.14. This package is available from the [workspace checkout](../../README.md), with no registry release. For a client under `examples/<client>` add the following to its `qvr.toml`.
+Use Quivers 0.98.0 with Python 3.14. This package is available from the [workspace checkout](../../README.md), with no registry release. For a client under `examples/<client>` add the following to its `qvr.toml`.
 
 ```toml
 [dependencies]
@@ -69,7 +69,7 @@ To compare a compiled QVR functor to the same PyTorch expression, use `--executo
 
 ## Versions
 
-Version 0.1.0 targets Quivers 0.96.0 and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
+Version 0.1.0 targets Quivers 0.98.0 and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
 
 ## License
 

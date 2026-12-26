@@ -12,7 +12,7 @@ A caller may keep separate embedding and output matrices or pass the transpose o
 import neural_lm as LM
 
 export define aligned[n : Nat, v : Nat](logits : Real[Fin n, Fin v], target : Int[Fin n]) : Real[Fin n] !{} =
-    let positions = for i : Fin n. i
+    let positions = for i : Fin n. int(i)
     traverse(positions, i -> row(i))
 where
     define row(i : Int) : Real !{} =

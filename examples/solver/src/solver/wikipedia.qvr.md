@@ -214,7 +214,7 @@ deduction Walks : Node -> Node [start=reached, tolerance=0.000000000001]
     atoms reached
     constructor at : Int -> Item
     constructor goal : Int -> Item
-    constructor link : Int * Int * Int -> Item
+    constructor link : Int, Int, Int -> Item
     rule step : at(I), link(E, I, J) |- at(J)
     rule finish : at(I), goal(I) |- reached
 

@@ -2,7 +2,7 @@
 name = "reasoning"
 version = "0.1.0"
 description = "Finite reasoning traces, replay, verification and post-training objectives."
-quivers = ">=0.96"
+quivers = ">=0.98"
 source = "src"
 modules = ["reasoning", "reasoning.control", "reasoning.traces", "reasoning.verification", "reasoning.objectives"]
 examples = ["arithmetic"]

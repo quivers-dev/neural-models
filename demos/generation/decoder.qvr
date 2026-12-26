@@ -28,7 +28,7 @@ define visibility(ids : Tokens) : Mask !{} =
     let query = for i : Fin 48. true
     let key = for i : Fin 48. ids[i] != 0
     let segment = for i : Fin 48. 0
-    let positions = for i : Fin 48. i
+    let positions = for i : Fin 48. int(i)
     A.visibility[48,48](query,key,segment,segment,positions,positions,true)
 
 define gqa(x : Stream, mask : Mask, w : Block) : Stream !{} =

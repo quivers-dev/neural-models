@@ -22,7 +22,7 @@ export define prefix(ids : Int[Fin 12], token : Real[Fin 512,Fin 32], position :
     let valid = for i : Fin 12. ids[i] != 0
     let all = for i : Fin 12. true
     let segment = for i : Fin 12. 0
-    let index = for i : Fin 12. i
+    let index = for i : Fin 12. int(i)
     let mask <- A.visibility[12,12](all,valid,segment,segment,index,index,true)
     return {x=x,graph=for i : Fin 9. x[i],mask=mask}
 
@@ -42,7 +42,7 @@ export define regroup[g : Nat](x : Rows, mask : Mask, w : Block, source : Int[Fi
 family Plane : Type = Real[Fin 12, Fin 8]
 
 define rotate(x : Plane, positions : Int[Fin 12]) : Plane !{} =
-    let pairs = for i : Fin 12, j : Fin 4. [x[i,2*j], x[i,2*j+1]]
+    let pairs = for i : Fin 12, j : Fin 4. [x[i,2*int(j)], x[i,2*int(j)+1]]
     let r <- Pos.rotate[12,4](pairs,positions,[1.0,0.1,0.01,0.001])
     return for i : Fin 12. [r[i,0,0],r[i,0,1],r[i,1,0],r[i,1,1],r[i,2,0],r[i,2,1],r[i,3,0],r[i,3,1]]
 

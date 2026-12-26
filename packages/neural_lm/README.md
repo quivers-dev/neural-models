@@ -4,7 +4,7 @@ A decoder returns logits, while a string model needs the log probability of each
 
 ## Getting started
 
-This library applies when a string model needs the log probability of a next symbol, or of stopping, from the logits of a decoder. It runs on Quivers 0.96.0 in the source checkout and has no registry release. Declare `neural_lm = { path = "../../packages/neural_lm" }` in a workspace example's dependencies, then run `qvr lock`.
+This library applies when a string model needs the log probability of a next symbol, or of stopping, from the logits of a decoder. It runs on Quivers 0.98.0 in the source checkout and has no registry release. Declare `neural_lm = { path = "../../packages/neural_lm" }` in a workspace example's dependencies, then run `qvr lock`.
 
 We project hidden states with `readout` of `transformers.decoder`, and then import `neural_lm as LM` to score a padded sequence of events with `LM.log_probability[n,v](logits, events, stop)`, or import `neural_lm.next as N` to score one target per row with `N.aligned[n,v](logits, targets)`. The [aligned scoring example](src/neural_lm/examples/scores.qvr.md) contains a complete checked call.
 
@@ -36,7 +36,7 @@ The [sampling check](checks/test_sampling.py) compares the teacher-forced scores
 
 ## Versions
 
-Version 0.1.0 targets Quivers 0.96 or later and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
+Version 0.1.0 targets Quivers 0.98 or later and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
 
 ## License
 

@@ -2,7 +2,7 @@
 name = "attention_client"
 version = "0.1.0"
 description = "Two causal attention heads with three parameterizations"
-quivers = ">=0.96"
+quivers = ">=0.98"
 source = "src"
 modules = ["attention_client", "attention_client.views"]
 

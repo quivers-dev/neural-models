@@ -2,8 +2,7 @@
 name = "neural_lm"
 version = "0.1.0"
 description = "A next-symbol program with an explicit stop, its scores and its samples."
-quivers = ">=0.96"
+quivers = ">=0.98"
 source = "src"
 modules = ["neural_lm", "neural_lm.next", "neural_lm.strings"]
 examples = ["scores"]
-

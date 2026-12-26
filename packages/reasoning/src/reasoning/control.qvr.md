@@ -54,7 +54,7 @@ export instance random : Random
 
 #! Take the first remaining offer or pass over it, given the two log probabilities.
 export effect Choice
-    split : Real * Real -> Bool
+    split : Real, Real -> Bool
 
 define tails[A : Type](items : D.List[Scored[A]]) : D.List[D.Option[Real]] !{} =
     let folded <- D.List.fold[Scored[A], Tails](none, add, items)
@@ -270,7 +270,7 @@ where
         return select(action == 0, 0.5 + real(state), select(action == 1, -0.5, 0.0))
 
 define sampled_answered() : Real !{random} =
-    let runs = for j : Fin 300. j
+    let runs = for j : Fin 300. int(j)
     let hits <- traverse(runs, j -> drawn(j))
     return sum(hits) / 300.0
 

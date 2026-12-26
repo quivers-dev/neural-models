@@ -222,7 +222,7 @@ define best_of_two(j : Int) : Real !{C.random} =
     return select(a + b > 0.5, 1.0, 0.0)
 
 define selected_frequency() : Real !{C.random} =
-    let runs = for j : Fin 300. j
+    let runs = for j : Fin 300. int(j)
     let hits <- traverse(runs, j -> best_of_two(j))
     return sum(hits) / 300.0
 
@@ -254,7 +254,7 @@ The verifier's target enters only when summarizing paths. The causal mask and th
 
 ```qvr
 export define decoder_scores(shared : Real[Fin 1, Fin 3, Fin 2], output : Weights, left : Int, right : Int) : Weights !{} =
-    let x = for i : Fin 3. [real(left), real(right), real(i + 1)]
+    let x = for i : Fin 3. [real(left), real(right), real(int(i) + 1)]
     let mask = [[true,false,false],[true,true,false],[true,true,true]]
     let identity = [[[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]]]
     let gain = [1.0,1.0,1.0]

@@ -9,10 +9,10 @@ export syntax Networks
         Net : object
         Shape : object
     constructors
-        Hidden : -> Shape
-        Scores : -> Shape
-        Block : -> Net
-        Readout : -> Net
+        Hidden : Shape
+        Scores : Shape
+        Block : Net
+        Readout : Net
         Then : Net, Net -> Net
         Twice : Net -> Net
 

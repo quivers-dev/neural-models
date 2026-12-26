@@ -44,16 +44,16 @@ constant.
 theory Common
     include Maps
     operations
-        wk : -> W
-        wv : -> A
-        wo0 : -> O
-        wo1 : -> O
+        wk : W
+        wv : A
+        wo0 : O
+        wo1 : O
 
 theory Dense
     include Common
     operations
-        q0 : -> W
-        q1 : -> W
+        q0 : W
+        q1 : W
 
 theory DenseLayer[P : Dense]
     operations
@@ -75,13 +75,13 @@ query matrices. Thus the total number of coordinates falls from 120 to 100.
 theory Rights
     include Common
     operations
-        v0 : -> R
-        v1 : -> R
+        v0 : R
+        v1 : R
 
 theory Tied
     include Rights
     operations
-        u : -> L
+        u : L
 
 view tie : Dense -> Tied
     q0() => join(u,v0)
@@ -98,7 +98,7 @@ query projection, and a checkpoint needs one copy of this matrix.
 theory Coupled
     include Rights
     operations
-        coef : -> C
+        coef : C
 
 view depend : Tied -> Coupled
     u() => factor(wk,coef)

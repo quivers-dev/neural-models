@@ -37,7 +37,7 @@ pure and inherit the preconditions of the single-head computation.
 import attention as A
 
 export define mix[n : Nat, s : Nat, k : Nat, v : Nat, o : Nat, h : Nat, g : Nat](qs : Real[Fin h, Fin n, Fin k], ks : Real[Fin g, Fin s, Fin k], vs : Real[Fin g, Fin s, Fin v], out : Real[Fin h, Fin v, Fin o], assignment : Int[Fin h], mask : Bool[Fin n, Fin s]) : Real[Fin n, Fin o] !{} =
-    let indices = for i : Fin h. i
+    let indices = for i : Fin h. int(i)
     let contexts <- traverse(indices, i -> A.context(qs[i], ks[assignment[i]], vs[assignment[i]], mask))
     return sum over i : Fin h. matmul(contexts[i], out[i])
 

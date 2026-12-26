@@ -47,7 +47,7 @@ Each equation of `Copy` thus follows from those of `Evidence`. The image of `wro
 export theory Copy
     sorts Match
     operations
-        miss : -> Match
+        miss : Match
         licensed : Match, Match, Match -> Match
     equations
         wrong_source : licensed(miss,p,t) = miss
@@ -58,7 +58,7 @@ export theory Copy
 export theory Evidence
     sorts Flag
     operations
-        absent : -> Flag
+        absent : Flag
         both : Flag, Flag -> Flag
     equations
         left : both(absent,b) = absent

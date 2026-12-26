@@ -47,11 +47,11 @@ export define append[n : Nat, k : Nat, v : Nat](state : State[n,k,v], revision :
     let slot = state.used
     let ordered <- increasing[n](state.valid, state.segments, state.positions, position, segment, active)
     let accepted = (state.revision == revision) && (slot >= 0) && (slot < length(state.valid)) && ordered
-    let keys = for i : Fin n, j : Fin k. select(accepted && (i == slot), key[j], state.keys[i,j])
-    let values = for i : Fin n, j : Fin v. select(accepted && (i == slot), val[j], state.values[i,j])
-    let valid = for i : Fin n. ((accepted && (i == slot)) && active) || (not (accepted && (i == slot)) && state.valid[i])
-    let positions = for i : Fin n. select(accepted && (i == slot), position, state.positions[i])
-    let segments = for i : Fin n. select(accepted && (i == slot), segment, state.segments[i])
+    let keys = for i : Fin n, j : Fin k. select(accepted && (int(i) == slot), key[j], state.keys[i,j])
+    let values = for i : Fin n, j : Fin v. select(accepted && (int(i) == slot), val[j], state.values[i,j])
+    let valid = for i : Fin n. ((accepted && (int(i) == slot)) && active) || (not (accepted && (int(i) == slot)) && state.valid[i])
+    let positions = for i : Fin n. select(accepted && (int(i) == slot), position, state.positions[i])
+    let segments = for i : Fin n. select(accepted && (int(i) == slot), segment, state.segments[i])
     let updated = {keys=keys, values=values, valid=valid, positions=positions, segments=segments, used=slot + select(accepted, 1, 0), revision=state.revision}
     return {state=updated, accepted=accepted}
 
@@ -171,7 +171,7 @@ export define empty_banks[n : Nat, g : Nat, k : Nat, v : Nat](revision : Int) : 
     return {keys=keys, values=values, valid=valid, positions=zeros, segments=zeros, used=0, cursor=0, revision=revision}
 
 define write_slot[n : Nat, g : Nat, d : Nat](old : Real[Fin g, Fin n, Fin d], new_row : Real[Fin g, Fin 1, Fin d], slot : Int) : Real[Fin g, Fin n, Fin d] !{} =
-    return for b : Fin g, i : Fin n, j : Fin d. select(i == slot, new_row[b,0,j], old[b,i,j])
+    return for b : Fin g, i : Fin n, j : Fin d. select(int(i) == slot, new_row[b,0,j], old[b,i,j])
 
 # `append_banks` omits the ordering check of `append`. `Program.compile_tensor`,
 # which compiles the decoder's incremental step, refuses every tried form of
@@ -189,9 +189,9 @@ export define append_banks[n : Nat, g : Nat, k : Nat, v : Nat](state : Banks[n,g
     if state.revision == revision && slot >= 0 && slot < size && space then
         let keys <- write_slot[n,g,k](state.keys,key,slot)
         let values <- write_slot[n,g,v](state.values,val,slot)
-        let valid = for i : Fin n. (i == slot && active) || (i != slot && state.valid[i])
-        let positions = for i : Fin n. select(i == slot, position, state.positions[i])
-        let segments = for i : Fin n. select(i == slot, segment, state.segments[i])
+        let valid = for i : Fin n. (int(i) == slot && active) || (int(i) != slot && state.valid[i])
+        let positions = for i : Fin n. select(int(i) == slot, position, state.positions[i])
+        let segments = for i : Fin n. select(int(i) == slot, segment, state.segments[i])
         let used = state.used + select(state.used < size, 1, 0)
         let cursor = select(slot + 1 == size, 0, slot + 1)
         return {state={keys=keys, values=values, valid=valid, positions=positions, segments=segments, used=used, cursor=cursor, revision=revision}, accepted=true}

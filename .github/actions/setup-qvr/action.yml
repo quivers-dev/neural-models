@@ -17,15 +17,10 @@ runs:
         no-project: true
         activate-environment: true
         enable-cache: false
-    - name: Install the Quivers release candidate
+    - name: Install the released compiler and language model interface
       shell: bash
       working-directory: workspaces/neural-models
       run: |
-        candidate="$RUNNER_TEMP/quivers-candidate"
-        git init --quiet "$candidate"
-        git -C "$candidate" fetch --quiet --depth=1 --no-tags https://github.com/quivers-dev/quivers 5142a249f1fd74d1fdede16fb0908f43eedf9fa7
-        git -C "$candidate" checkout --quiet FETCH_HEAD
-        uv build --wheel --out-dir "$RUNNER_TEMP/quivers-wheel" "$candidate"
-        wheel=$(ls "$RUNNER_TEMP"/quivers-wheel/quivers-*.whl)
-        uv pip install "quivers @ file://$wheel" pytest ../../lm
+        uv pip install 'quivers==0.98.0' 'pytest==9.2.0' ../../lm
         uv pip check
+        qvr --version

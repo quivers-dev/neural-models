@@ -4,7 +4,7 @@ A learner on a finite task can be credited for the one trace that was observed o
 
 ## Getting started
 
-This library applies when a task is small enough to enumerate and a learner should be scored either on one observed trace or on an answer that several traces reach. It requires Quivers 0.96 or later and is available from the workspace checkout, with no registry release. In a workspace example add `reasoning = { path = "../../packages/reasoning" }` to `[dependencies]`, run `qvr lock`, and use `import reasoning.control as C`. The [arithmetic example](src/reasoning/examples/arithmetic.qvr.md) runs three choices under a path budget and distinguishes their outcomes.
+This library applies when a task is small enough to enumerate and a learner should be scored either on one observed trace or on an answer that several traces reach. It requires Quivers 0.98 or later and is available from the workspace checkout, with no registry release. In a workspace example add `reasoning = { path = "../../packages/reasoning" }` to `[dependencies]`, run `qvr lock`, and use `import reasoning.control as C`. The [arithmetic example](src/reasoning/examples/arithmetic.qvr.md) runs three choices under a path budget and distinguishes their outcomes.
 
 ## Interface
 
@@ -34,7 +34,7 @@ Run `python -m pytest -q checks` for the host check, which requires torch and py
 
 ## Versions
 
-Version 0.1.0 targets Quivers 0.96 or later and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
+Version 0.1.0 targets Quivers 0.98 or later and is available from the workspace checkout, with no registry release. The [changelog](CHANGELOG.md) records interface changes.
 
 ## License
 

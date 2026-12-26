@@ -45,7 +45,7 @@ define batch[m : Nat, n : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : 
     let ids = for i : Fin m. i
     let heads : B.Attention[nat_add(w, 1),k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
     let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}
-    traverse(ids, i -> B.decode(heads,ffn,x[i],mask))
+    traverse(ids, i -> B.decode[n,w,k,k,h,g,f](heads,ffn,x[i],mask))
 
 define history[s : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin 1,Fin nat_add(w, 1)], q : Real[Fin h,Fin 1,Fin k], key : Real[Fin g,Fin s,Fin k], val : Real[Fin g,Fin s,Fin k], out : Real[Fin h,Fin k,Fin nat_add(w, 1)], ix : Int[Fin h], mask : Bool[Fin 1,Fin s], b : Real[Fin nat_add(w, 1)], up : Real[Fin nat_add(w, 1),Fin f], down : Real[Fin f,Fin nat_add(w, 1)]) : Real[Fin 1,Fin nat_add(w, 1)] !{} =
     let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}

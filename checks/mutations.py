@@ -38,11 +38,14 @@ def detect(case, source, roots):
                     if test["status"] == "failed":
                         return test["name"]
                 error = module.get("error", "")
-                if case["name"].startswith(("MS10-", "CX1-")) and "static assert" in error:
-                    return error
-                if case["name"].startswith(("TH1-", "TH2-")) and any(
-                    word in error for word in ("expand", "unfold")
-                ):
+                identifier = case["name"].split("-")[0]
+                expected = {
+                    "MS10": "static assertion failed: ordered_pair()",
+                    "CX1": "static assertion failed: ordered_pair()",
+                    "TH1": "violates the law 'unfold'",
+                    "TH2": "violates the law 'expand'",
+                }
+                if identifier in expected and expected[identifier] in error:
                     return error
             raise RuntimeError("QVR failed without a distinguishing check")
     for path, match in case["pytests"]:

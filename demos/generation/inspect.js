@@ -88,6 +88,7 @@ const glossary = {
   theory: "Declare sorts, operations and equations that admissible interpretations must respect.",
   judgment: "Define a relation by rules with designated input and output positions.",
   deduction: "Declare a system of proof rules.",
+  parse_proofs: "Find proofs of the start symbol that span the entire input. The final argument limits how many to keep.",
   interpret: "Assign a computation to each rule of a deduction system.",
 };
 const targets = {

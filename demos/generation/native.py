@@ -1,7 +1,7 @@
 """Run the tour's complete decoder and finite evidence model on a CPU.
 
-With Python 3.14 and Quivers 0.95.0 from PR 560 (322cf75b1), run these
-commands beside decoder.qvr. The upstream baseline was b71c19935 (0.94.0).
+Run these commands beside decoder.qvr with the workspace's Python 3.14
+and Quivers 0.98.0 environment.
 
     OMP_NUM_THREADS=1 python native.py
     OMP_NUM_THREADS=1 python -m pytest -q test_native.py

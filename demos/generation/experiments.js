@@ -413,7 +413,7 @@ function architecture(source, data, highlight, depth, index) {
       imports: "import std.weights",
       deduction: "object Step",
       interpret: "interpret depth",
-      proof: "export define passes",
+      proof: "object Count",
       marginal: "object Candidate",
       joint: "program joint",
       posterior: "export define posterior",
@@ -499,7 +499,7 @@ function architecture(source, data, highlight, depth, index) {
           ) +
           q("interpret") +
           para(
-            "We build a witness explicitly. The two occurrences of the middle index must agree. Interpreting this proof in QVR gives " +
+            "What happens if we ask QVR to parse <code>B</code>? There’s no proof of <code>Pair</code>, so <code>count</code> returns zero. For <code>B B</code>, QVR finds one proof. Interpreting it gives " +
               data.depth +
               ", which we use to select the two-pass prediction.",
           ) +

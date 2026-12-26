@@ -50,6 +50,7 @@ async function review(browser, width, height) {
   assert.match(await moduleCode("transformers/typing.qvr.md"), /export judgment TypeOf/);
   assert.match(await moduleCode("parameterizations/models.qvr.md"), /export view tie/);
   assert.match(await moduleCode("reasoning/verification.qvr.md"), /export view witness/);
+  assert.match(await moduleCode("architecture.qvr"), /parse_proofs\(Schedule, sentence, 1\)/);
   assert.match(await moduleCode("architecture.qvr"), /marginalize z : Candidate/);
   const titles = await page.locator("#subject option").allTextContents();
   assert.equal(titles.length, 546);

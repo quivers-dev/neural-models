@@ -2,7 +2,7 @@
 
 Run OMP_NUM_THREADS=1 python execution.py beside decoder.qvr. Set
 QVR_NEURAL_SOURCE to the neural-models workspace if running outside it.
-Verified against 0.95.0 at 322cf75b1, with upstream 4512c8c25 (0.94.0).
+Use the Quivers 0.98.0 environment described in the workspace README.
 
 The JSON contains single interventions on a fixed checkpoint. Every
 prediction has logits [slot 1, slot 2], design and developer (the softmax

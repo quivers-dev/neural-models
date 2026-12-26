@@ -20,11 +20,21 @@ define plus(i : Int, j : Int) : Int !{} =
 define one(symbol : String) : Int !{} =
     return 1
 
-export define passes() : Int !{} =
-    let left = (Schedule.axiom_span[0,1,Layer]("B") : Schedule.SpanProof(0,1,Layer))
-    let right = (Schedule.axiom_span[1,2,Layer]("B") : Schedule.SpanProof(1,2,Layer))
-    let proof = (Schedule.rule_compose[0,1,2](left,right) : Schedule.SpanProof(0,2,Pair))
-    depth[0,2,Pair](proof)
+object Count : Real 1
+
+define count(rows : Schedule.Proofs) : Int !{} =
+    case rows
+        Schedule.proof_end =>
+            return 0
+        Schedule.proof_entry[i, j, t](proof, _, _) =>
+            depth[i,j,t](proof)
+
+program passes : Step -> Count
+    let rows = parse_proofs(Schedule, sentence, 1)
+    let n <- count(rows)
+    return real(n)
+
+export passes
 
 object Candidate : FinSet 3
 object Trial : FinSet 1

@@ -1,8 +1,8 @@
 """Probe the C design/development decision in the actual two-pass checkpoint.
 
 Run OMP_NUM_THREADS=1 python coordinates.py beside decoder.qvr. Select the
-neural-models workspace with QVR_NEURAL_SOURCE and Quivers 0.95.0 (322cf75b1)
-with PYTHONPATH. Upstream main at implementation was 4512c8c25 (0.94.0).
+Neural Models workspace with QVR_NEURAL_SOURCE if it lives elsewhere.
+Use the workspace's Quivers 0.98.0 environment.
 
 The two restricted families are projections of the same trained model.
 Least squares uses float64 once, outside the learning graph. Each step

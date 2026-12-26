@@ -35,8 +35,13 @@ def check():
     module = loads((HERE / "architecture.qvr").read_text(), roots=native.roots())
     status = module.theory_layer.views["parameterizations.models:tie"].obligations[0].status
     assert status == "established"
-    depth = int(module.run("passes").value)
+    # Only a pair spans the start symbol. One layer has no complete proof.
+    def parse(tokens):
+        return int(module.run("passes", data={"sentence": tokens}).value)
+
+    depth = parse(("B", "B"))
     assert depth == 2
+    assert parse(("B",)) == 0
     typing = TYPING + "TypeOf"
     judgment = module.judgments[typing]
     block, head = term("Block"), term("Readout")

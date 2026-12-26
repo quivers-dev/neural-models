@@ -1,0 +1,362 @@
+[
+  {
+    "name": "S2-rollout-one-step-short",
+    "file": "packages/reasoning/src/reasoning/control.qvr.md",
+    "old": "    let indices <- D.range(0, budget.steps)",
+    "new": "    let indices <- D.range(1, budget.steps)",
+    "tests": [
+      "packages/reasoning/src/reasoning/control.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/reasoning/checks/test_control.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "R9-sample-deviation",
+    "file": "packages/reasoning/src/reasoning/objectives.qvr.md",
+    "old": "let stdev = sqrt(spread / real(count))",
+    "new": "let stdev = sqrt(spread / real(count - 1))",
+    "tests": [
+      "packages/reasoning/src/reasoning/examples/arithmetic.qvr.md"
+    ],
+    "pytests": []
+  },
+  {
+    "name": "ST3-reversed-prefix",
+    "file": "packages/neural_lm/src/neural_lm/strings.qvr.md",
+    "old": "        let logits <- decoder(word)",
+    "new": "        let logits <- decoder(prefix)",
+    "tests": [
+      "packages/neural_lm/src/neural_lm/strings.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/neural_lm/checks/test_sampling.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "ST7-exhausted-valid",
+    "file": "packages/neural_lm/src/neural_lm/strings.qvr.md",
+    "old": "resume(stop) with (D.Nil, stop, logp, false)",
+    "new": "resume(stop) with (D.Nil, stop, logp, true)",
+    "tests": [
+      "packages/neural_lm/src/neural_lm/strings.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/neural_lm/checks/test_sampling.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "MS3-acquire-unreversed",
+    "file": "packages/parameterizations/src/parameterizations/binders.qvr.md",
+    "old": "    Q.seq_fold[SynParam, SynComp](bind, body, reversed)",
+    "new": "    Q.seq_fold[SynParam, SynComp](bind, body, ps)",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/sequences.qvr.md",
+      "packages/parameterizations/src/parameterizations/contexts.qvr.md",
+      "packages/parameterizations/src/parameterizations/examples/binders.qvr.md",
+      "packages/parameterizations/src/parameterizations/examples/context.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/parameterizations/checks/test_binders.py",
+        null
+      ],
+      [
+        "packages/parameterizations/checks/test_rejections.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "TH1-tie-extra-step",
+    "file": "packages/parameterizations/src/parameterizations/models.qvr.md",
+    "old": "    twice(p,x) => stack(p,p,x)",
+    "new": "    twice(p,x) => stack(p,p,step(p,x))",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/models.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/parameterizations/checks/test_views.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "TH2-expand-order",
+    "file": "packages/parameterizations/src/parameterizations/models.qvr.md",
+    "old": "expand : stack(p,q,x) = step(q,step(p,x))",
+    "new": "expand : stack(p,q,x) = step(q,x)",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/models.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/parameterizations/checks/test_views.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "CK5-off-by-one",
+    "file": "packages/attention/src/attention/cache.qvr.md",
+    "old": "    increasing[n](state.valid, state.segments, state.positions, position, segment, active)",
+    "new": "    increasing[n](state.valid, state.segments, state.positions, position + 1, segment, active)",
+    "tests": [],
+    "pytests": [
+      [
+        "packages/transformers/checks/test_incremental.py",
+        "checked or compiled"
+      ]
+    ]
+  },
+  {
+    "name": "TM3b-attention-transposed-mask",
+    "file": "packages/transformers/src/transformers/models.qvr.md",
+    "old": "let a <- B.attend_normalized(p, z, x.mask)",
+    "new": "let a <- B.attend_normalized(p, z, for i : S.Rows, j : S.Rows. x.mask[j, i])",
+    "tests": [
+      "packages/transformers/src/transformers/models.qvr.md",
+      "packages/transformers/src/transformers/examples/layers.qvr.md"
+    ],
+    "pytests": []
+  },
+  {
+    "name": "WK5-relation-ignored",
+    "file": "examples/solver/src/solver/wikipedia.qvr.md",
+    "old": "        let logits = for k : Fin 10. scores[targets[k]] + weights[kinds[k]]",
+    "new": "        let logits = for k : Fin 10. scores[targets[k]]",
+    "tests": [
+      "examples/solver/src/solver/wikipedia.qvr.md"
+    ],
+    "pytests": [
+      [
+        "examples/solver/checks/test_derived.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "MS10-lookup-key",
+    "file": "packages/parameterizations/src/parameterizations/contexts.qvr.md",
+    "old": "        return LabeledType(key, ty)",
+    "new": "        return LabeledType(\"w\", ty)",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/sequences.qvr.md",
+      "packages/parameterizations/src/parameterizations/contexts.qvr.md",
+      "packages/parameterizations/src/parameterizations/examples/binders.qvr.md",
+      "packages/parameterizations/src/parameterizations/examples/context.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/parameterizations/checks/test_binders.py",
+        null
+      ],
+      [
+        "packages/parameterizations/checks/test_rejections.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "AT1-center-from-hidden",
+    "file": "packages/attention/src/attention.qvr.md",
+    "old": "    let center = amax(allowed, axis=1)",
+    "new": "    let center = amax(scores, axis=1)",
+    "tests": [
+      "packages/attention/src"
+    ],
+    "pytests": [
+      [
+        "packages/attention/checks/test_cache.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "AT2-strict-causal",
+    "file": "packages/attention/src/attention.qvr.md",
+    "old": "key_position[j] <= query_position[i]",
+    "new": "key_position[j] < query_position[i]",
+    "tests": [
+      "packages/attention/src"
+    ],
+    "pytests": [
+      [
+        "packages/attention/checks/test_cache.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "AT3-scale-by-value-width",
+    "file": "packages/attention/src/attention.qvr.md",
+    "old": "sqrt(real(length(q[0])))",
+    "new": "sqrt(real(length(val[0])))",
+    "tests": [
+      "packages/attention/src"
+    ],
+    "pytests": [
+      [
+        "packages/attention/checks/test_cache.py",
+        null
+      ],
+      [
+        "examples/grouped_attention/checks/test_grouped_attention.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "AT4-mix-bank-zero-values",
+    "file": "packages/attention/src/attention/banks.qvr.md",
+    "old": "vs[assignment[i]], mask))",
+    "new": "vs[0], mask))",
+    "tests": [
+      "packages/attention/src",
+      "examples/grouped_attention/src"
+    ],
+    "pytests": [
+      [
+        "examples/grouped_attention/checks/test_grouped_attention.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "AT5-rotate-relative-to-first",
+    "file": "packages/attention/src/attention/positions.qvr.md",
+    "old": "real(positions[i]) * frequency[j]",
+    "new": "real(positions[i] - positions[0]) * frequency[j]",
+    "tests": [
+      "packages/attention/src"
+    ],
+    "pytests": [
+      [
+        "packages/attention/checks/test_cache.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "NN1-layer-bias-before-gain",
+    "file": "packages/neural/src/neural/normalization.qvr.md",
+    "old": "    return for i : Fin n. y[i] * gain + bias",
+    "new": "    return for i : Fin n. (y[i] + bias) * gain",
+    "tests": [
+      "packages/neural/src"
+    ],
+    "pytests": [
+      [
+        "packages/neural/checks/test_neural.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "LM1-stop-position-inactive",
+    "file": "packages/neural_lm/src/neural_lm.qvr.md",
+    "old": "select(through[i] - stops[i] > 0.5, 0.0, 1.0)",
+    "new": "select(through[i] > 0.5, 0.0, 1.0)",
+    "tests": [
+      "packages/neural_lm/src"
+    ],
+    "pytests": [
+      [
+        "packages/neural_lm/checks/test_sampling.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "LM2-events-stop-at-horizon",
+    "file": "packages/neural_lm/src/neural_lm/strings.qvr.md",
+    "old": "    if size < horizon then\n        D.append",
+    "new": "    if size <= horizon then\n        D.append",
+    "tests": [
+      "packages/neural_lm/src/neural_lm/strings.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/neural_lm/checks/test_sampling.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "TR1-from-banks-feed-reads-input",
+    "file": "packages/transformers/src/transformers/block.qvr.md",
+    "old": "    let a <- A.mix(qs,ks,vs,out,assignment,mask)\n    let y <- add(x, a)\n    let u <- feed[n,w,f](ffn, y)",
+    "new": "    let a <- A.mix(qs,ks,vs,out,assignment,mask)\n    let y <- add(x, a)\n    let u <- feed[n,w,f](ffn, x)",
+    "tests": [
+      "packages/transformers/src"
+    ],
+    "pytests": [
+      [
+        "packages/transformers/checks/test_incremental.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "TR2-step-keys-unnormalized",
+    "file": "packages/transformers/src/transformers/block.qvr.md",
+    "old": "matmul(z,heads.key),matmul(z,heads.value)",
+    "new": "matmul(x,heads.key),matmul(z,heads.value)",
+    "tests": [
+      "packages/transformers/src"
+    ],
+    "pytests": [
+      [
+        "packages/transformers/checks/test_incremental.py",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "OB1-clip-lower-bound",
+    "file": "packages/reasoning/src/reasoning/objectives.qvr.md",
+    "old": "let lower = log(1.0 - radius)",
+    "new": "let lower = log(1.0 - 0.5 * radius)",
+    "tests": [
+      "packages/reasoning/src/reasoning/objectives.qvr.md",
+      "packages/reasoning/src/reasoning/examples/arithmetic.qvr.md"
+    ],
+    "pytests": []
+  },
+  {
+    "name": "PM1-product-right-reads-left",
+    "file": "packages/parameterizations/src/parameterizations/maps.qvr.md",
+    "old": "        let r <- G.read(p.right)\n        return {left=l, right=r}",
+    "new": "        let r <- G.read(p.left)\n        return {left=l, right=r}",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/maps.qvr.md"
+    ],
+    "pytests": []
+  },
+  {
+    "name": "CX1-context-two-field-labels-swapped",
+    "file": "packages/parameterizations/src/parameterizations/contexts.qvr.md",
+    "old": "    Q.seq_map[String, SynLabeled](lookup, keys)\nwhere\n",
+    "new": "    let reversed <- Q.seq_fold[String, Seq[String]](push, SeqNil, keys)\n    Q.seq_map[String, SynLabeled](lookup, reversed)\nwhere\n    define push(done : Seq[String], key : String) : Seq[String] !{} =\n        return SeqCons(key, done)\n",
+    "tests": [
+      "packages/parameterizations/src/parameterizations/contexts.qvr.md",
+      "packages/parameterizations/src/parameterizations/examples/context.qvr.md"
+    ],
+    "pytests": [
+      [
+        "packages/parameterizations/checks/test_binders.py",
+        null
+      ]
+    ]
+  }
+]

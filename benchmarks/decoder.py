@@ -128,6 +128,7 @@ def main():
         parser.error(
             "compiled requires a Quivers checkout with Program.compile_tensor on PYTHONPATH"
         )
+    recorder = harness.ParityRecorder()
     for entry in args.case or ("identity", "project", "grouped", "decode"):
         routine = routines[entry]
         inputs = {p.name: data[p.name] for p in routine.parameters}
@@ -205,6 +206,12 @@ def main():
             tolerance=tol,
             sizes="16 positions, 64 features, CPU float64",
         )
+
+        def check(case, **kwargs):
+            measurement = recorder.check(case, **kwargs)
+            if compiled is not None and os.environ.get("CI"):
+                _helpers["check_bound"](measurement)
+
         try:
             if args.backward_only:
                 result, backward = vjp(call, inputs)
@@ -212,7 +219,7 @@ def main():
                 torch.testing.assert_close(result, target, rtol=1e-8, atol=1e-9)
                 # The harness labels a callable without a further derivative 'forward'.
                 # Here the callable itself computes the full vector-Jacobian product.
-                harness.ParityRecorder().check(
+                check(
                     entry + "_backward_only",
                     qvr=backward,
                     reference=baseline,
@@ -225,7 +232,7 @@ def main():
                     **options,
                 )
                 continue
-            harness.ParityRecorder().check(
+            check(
                 entry,
                 qvr=call,
                 reference=partial(reference, entry),

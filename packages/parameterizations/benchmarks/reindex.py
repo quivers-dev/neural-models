@@ -70,6 +70,12 @@ def load_harness(checkout):
     return module
 
 
+def check_bound(result):
+    """Use the upper confidence limit for each compiled timing."""
+    if not result.timings or any(t.estimate.upper > 1.10 for t in result.timings):
+        raise SystemExit(f"{result.case} has not demonstrated the 1.10 bound")
+
+
 def vjp(operation, inputs):
     """Build a fresh graph and time only its reverse pass with a changing cotangent."""
     leaves = {
@@ -192,13 +198,19 @@ def main():
             tolerance=tolerance,
             min_pairs=5 if args.smoke else harness.MIN_PAIRS,
         )
+
+        def check(case, **kwargs):
+            measurement = recorder.check(case, **kwargs)
+            if args.executor == "compiled" and os.environ.get("CI"):
+                check_bound(measurement)
+
         try:
             if args.backward_only:
                 output, pullback = vjp(partial(run, "reindexed"), inputs)
                 expected, baseline = vjp(other, inputs)
                 torch.testing.assert_close(output, expected, rtol=1e-9, atol=1e-9)
                 vector = torch.randn(output.shape, generator=random, dtype=output.dtype)
-                recorder.check(
+                check(
                     f"reindexed_vs_{label}_backward_only",
                     qvr=pullback,
                     reference=baseline,
@@ -207,7 +219,7 @@ def main():
                     **options,
                 )
                 continue
-            recorder.check(
+            check(
                 f"reindexed_vs_{label}",
                 qvr=lambda v: run("reindexed", v),
                 reference=other,

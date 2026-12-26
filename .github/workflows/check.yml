@@ -142,6 +142,27 @@ jobs:
           path: ${{ runner.temp }}/results.json
           if-no-files-found: error
 
+  mutations:
+    name: Check source mutations (${{ matrix.group }})
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - parameterizations reasoning
+          - neural_lm solver
+          - attention neural
+          - transformers
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Exercise the checked operations on changed sources
+        run: python checks/mutations.py ${{ matrix.group }}
+
   plan:
     name: Plan publication at the verified tag
     if: github.event_name == 'release' && !github.event.release.prerelease

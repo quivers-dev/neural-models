@@ -76,7 +76,29 @@ jobs:
       - uses: ./.github/actions/setup-qvr
         with:
           candidate: "true"
-      - run: qvr ci source --member transformers
+      - name: Check reference and compiled decoder records
+        run: qvr ci source --member transformers
+      - name: Stage the same library sources for timing
+        run: python .github/stage.py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quivers-dev/quivers
+          ref: 1aab9f23152a5b13ec6aa76299403489146c8559 # Same harness as the 0.98 timings
+          path: .timing
+          sparse-checkout: tests/benchmarks/parity
+          persist-credentials: false
+      - name: Compare the two pairs with PyTorch on one runner
+        run: |
+          cd "$QVR_NEURAL_SOURCE"
+          python benchmarks/matrix.py --composition \
+            --case prefill_128_2 --case nested_128_2 --case advance_128 --case checked_128 \
+            --quivers-checkout "$GITHUB_WORKSPACE/.timing" --report "$RUNNER_TEMP/composition.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: timing-composition
+          path: ${{ runner.temp }}/composition.json
+          if-no-files-found: warn
 
   demos:
     name: Exercise ${{ matrix.suite }}

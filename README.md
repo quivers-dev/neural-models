@@ -200,6 +200,19 @@ The generation cases start from the embedded history and relation
 vector. These measurements exclude string processing, search, the
 optimizer and the ordinary evaluator's trace.
 
+The pull request also checks the [Quivers 0.99 compiler candidate](.github/actions/setup-qvr/action.yml)
+against the same `transformers` sources. In that environment, use the
+following command to compare two ways of evaluating a block of 128 rows
+of width 512. The first pair passes the branch parameters separately
+or as one nested record. The second pair adds the check on the order
+of incoming positions to an incremental decoder step. Each measurement
+has its own PyTorch reference.
+
+```sh
+python benchmarks/matrix.py --quivers-checkout "$CORE" --composition \
+  --case prefill_128_2 --case nested_128_2 --case advance_128 --case checked_128
+```
+
 ## Releases
 
 The six packages are awaiting their first release. Their manifests name

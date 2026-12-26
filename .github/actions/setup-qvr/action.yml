@@ -23,7 +23,7 @@ runs:
         if [ "$CANDIDATE" = true ]; then
           source="$RUNNER_TEMP/quivers-candidate"
           git init --quiet "$source"
-          git -C "$source" fetch --quiet --depth=1 --no-tags https://github.com/quivers-dev/quivers c2dfb528fc398cf29bc3130994d0df43abf8f79e
+          git -C "$source" fetch --quiet --depth=1 --no-tags https://github.com/quivers-dev/quivers 0d92d83eed76f05113473da524235c78b207b8d0
           git -C "$source" checkout --quiet FETCH_HEAD
           uv build --wheel --out-dir "$RUNNER_TEMP/quivers-wheel" "$source"
           wheels=("$RUNNER_TEMP"/quivers-wheel/quivers-*.whl)

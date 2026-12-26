@@ -70,6 +70,51 @@ define preference[n : Nat,d : Nat,v : Nat](x : Real[Fin n,Fin d], w : Real[Fin d
 """
 
 
+# Keep the ordinary 0.98 timings independent of the 0.99 record and
+# guarded-control optimizations. Only --composition loads these entries.
+MODEL = """
+module Geometry : Models.Normalized
+    export family Rows : Type = Fin 128
+    export family Width : Type = Fin 512
+    export family Key : Type = Fin 64
+    export family Value : Type = Fin 64
+    export family Heads : Type = Fin 8
+    export family Banks : Type = Fin 2
+    export family Hidden : Type = Fin 1024
+    export family Vocabulary : Type = Fin 4096
+    export define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{} =
+        Norm.rms(x, gain)
+
+module Add = Models.Add(Geometry)
+module Heads = Models.Attention(Geometry)
+module Feed = Models.PositionWise(Geometry)
+module Layer = Models.Block(Add, Heads, Feed)
+
+family Parameters : Type = B.Block[512,64,64,8,2,1024]
+family History : Type = C.Banks[128,2,64,64]
+family Row : Type = Real[Fin 1, Fin 512]
+
+define nested(p : Parameters, x : Real[Fin 128, Fin 512], mask : Bool[Fin 128, Fin 128]) : Real[Fin 128, Fin 512] !{} =
+    let stream <- Layer.apply(p, {rows=x, mask=mask})
+    return stream.rows
+
+define checked(state : History, revision : Int, p : Parameters, x : Row, position : Int, segment : Int, active : Bool, evict : Bool) : {state : History, accepted : Bool, output : Row} !{} =
+    B.checked_step[128,511,64,64,8,2,1024](state,revision,p.left,p.right,x,position,segment,active,evict)
+"""
+
+
+def block(t):
+    return {
+        "left": dict(gain=t["a"], query=t["q"], key=t["key"], value=t["val"],
+                     out=t["out"], assignment=t["ix"]),
+        "right": dict(gain=t["b"], up=t["up"], down=t["down"]),
+    }
+
+
+def apply_layer(operation, t):
+    return operation(block(t), t["x"], t["mask"])
+
+
 def decoder(t):
     x = t["x"]
     if "a" in t:
@@ -84,7 +129,7 @@ def decoder(t):
     return y + F.relu(F.rms_norm(y, y.shape[-1:], t["b"], 1e-6) @ t["up"]) @ t["down"]
 
 
-def cached(operation, t):
+def cached(operation, t, *, checked=False):
     n = t["valid"].numel()
     state = RuntimeRecord(
         labels=(
@@ -99,6 +144,9 @@ def cached(operation, t):
         ),
         values=(n - 1, t["ks"], t["pos"], 1, t["seg"], n - 1, t["valid"], t["vs"]),
     )
+    if checked:
+        updated = operation(state, 1, block(t), t["x"], n - 1, 0, True, False)
+        return updated.field("output")
     updated = operation(
         state,
         1,
@@ -140,6 +188,13 @@ def update(t):
     return y + F.relu(F.rms_norm(y, (512,), t["b"], 1e-6) @ t["up"]) @ t["down"]
 
 
+def checked_update(t):
+    valid = t["valid"]
+    if (valid & (t["seg"] == 0) & (t["pos"] >= valid.numel() - 1)).any():
+        return torch.zeros_like(t["x"])
+    return update(t)
+
+
 def batched(t):
     x = t["x"]
     z = F.rms_norm(x, (512,), t["a"], 1e-6).unsqueeze(1)
@@ -171,7 +226,7 @@ def recurrence(step, depth, t):
     return x
 
 
-def cases():
+def cases(composition=False):
     rng = torch.Generator().manual_seed(713)
 
     def real(*shape):
@@ -226,6 +281,9 @@ def cases():
             }
             del step["mask"]
             yield f"advance_{length}", "advance", dims, step, update, 1
+            if composition and length == 128:
+                yield "nested_128_2", "nested", {}, inputs, decoder, 1
+                yield "checked_128", "checked", {}, step, checked_update, 1
     for rank in (8, 32):
         for depth in (2, 8):
             yield (
@@ -262,6 +320,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quivers-checkout", type=Path, required=True)
     parser.add_argument("--case", action="append")
+    parser.add_argument("--composition", action="store_true", help="Include the 0.99 nested and checked blocks")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
@@ -269,7 +328,7 @@ def main():
     os.environ["QUIVERS_PARITY_PROGRESS"] = "1"
     h = TOOLS["load_harness"](args.quivers_checkout.resolve())
     torch.set_num_threads(1)
-    selected = list(cases())
+    selected = list(cases(args.composition))
     if args.case:
         unknown = set(args.case) - {c[0] for c in selected}
         if unknown:
@@ -286,7 +345,11 @@ def main():
         )
     ) + (Path(os.environ.get("QVR_LM_SOURCE", WORKSPACE.parents[1] / "lm")),)
     start = perf_counter()
-    program = loads(SOURCE, roots=roots)
+    source = SOURCE
+    if args.composition:
+        imports = "import transformers.models as Models\nimport neural.normalization as Norm\n"
+        source = imports + SOURCE + MODEL
+    program = loads(source, roots=roots)
     report = {
         "machine": h.machine(),
         "limit": 1.10,
@@ -319,8 +382,10 @@ def main():
             return operation(*order(t))
 
         actual = call
-        if entry == "advance":
-            actual = partial(cached, operation)
+        if entry in ("advance", "checked"):
+            actual = partial(cached, operation, checked=entry == "checked")
+        elif entry == "nested":
+            actual = partial(apply_layer, operation)
         if depth > 1:
             actual = partial(recurrence, call, depth)
             reference = partial(recurrence, reference, depth)

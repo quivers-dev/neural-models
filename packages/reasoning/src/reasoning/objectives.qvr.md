@@ -1,0 +1,150 @@
+# Objectives over finite reasoning traces
+
+A training example may observe one trace, or only the answer common to several traces. The log loss for an observed trace, `supervised`, negates the sum of the log probabilities of its actions. The log loss for an observed answer, `marginal`, negates the log probability of the paths whose termination satisfies the caller's predicate.
+
+The two losses apply to the same enumerated law and differ in what they observe. `expectation` is the mass-weighted sum of a caller's value over the paths.
+
+Suppose the only two paths to an answer have log probabilities of $-1000$ and $-1001$. Both probabilities round to zero in double precision, but the log probability of the answer is finite. `marginal` thus works in log space: it sums the log probabilities along each matching path, as recorded in its [events](traces.qvr.md), and combines the paths using [logsumexp](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#catalogue).
+
+`marginal` returns `None` when no path matches, since the answer then has no finite loss, and a matching empty trace contributes log probability zero. The calculation assumes finite trace scores and reads paths returned by [enumeration](control.qvr.md), whose events record every scored decision.
+
+```qvr
+import std.data as D
+import reasoning.control as C
+import reasoning.traces as T
+
+export define supervised[A : Type](events : D.List[T.Event[A]]) : Real !{} =
+    let logp <- T.joint[A](events)
+    return -logp
+
+export define expectation[A : Type, Answer : Type](value : C.Termination[Answer] -> Real !{}, paths : D.List[C.Path[A, Answer]]) : Real !{} =
+    D.List.fold[C.Path[A, Answer], Real](none, add, paths)
+where
+    define none(u : Unit) : Real !{} =
+        return 0.0
+    define add(next : C.Path[A, Answer], later : Real) : Real !{} =
+        let amount <- value(next.outcome)
+        return next.mass * amount + later
+
+define accumulate[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, total : D.Option[Real], path : C.Path[A, Answer]) : D.Option[Real] !{} =
+    let matches <- observed(path.outcome)
+    if matches then
+        let score <- T.joint[A](path.trace)
+        case total
+            D.None =>
+                return D.Some(score)
+            D.Some(logp) =>
+                return D.Some(logsumexp([logp, score]))
+    else
+        return total
+
+export define marginal[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, paths : D.List[C.Path[A, Answer]]) : D.Option[Real] !{} =
+    let total <- D.fold_left[C.Path[A, Answer], D.Option[Real]](combine, D.None, paths)
+    case total
+        D.None =>
+            return D.None
+        D.Some(logp) =>
+            return D.Some(-logp)
+where
+    define combine(sofar : D.Option[Real], path : C.Path[A, Answer]) : D.Option[Real] !{} =
+        accumulate[A, Answer](observed, sofar, path)
+```
+
+## A group of rewards and a clipped objective
+
+The caller groups rollouts from the same prompt. `advantages` accepts at least two rewards, centers them by their mean, and scales them by the population standard deviation, except at zero variance, where the advantages are zero. The group-relative advantage of [Shao et al. (2024, §4.1.2)](https://doi.org/10.48550/arXiv.2402.03300) is the reward minus the group mean, divided by the group standard deviation. The use of the population standard deviation and the zero value at zero variance are conventions of this package.
+
+With fewer than two rewards `advantages` returns `None`. It receives only the rewards chosen by the caller and assigns no implicit value to a refused check. It subtracts the first reward from every reward before it takes the mean, which preserves exact ties in floating point.
+
+`clipped` evaluates one contribution to the clipped surrogate objective of [Schulman et al. (2017, §3, eq. (7))](https://doi.org/10.48550/arXiv.1707.06347): the smaller of the advantage-weighted ratio and its clipped counterpart, negated so that the result is a loss. Its first argument is the log ratio for the selected unit, and this package requires the clipping radius to lie in $[0,1)$, a restriction of its own, since Schulman et al. treat the radius as a hyperparameter. For a radius outside this interval, `clipped` returns `None` whatever the advantage, as `advantages` and the marginal loss do where they are undefined.
+
+As in [`lm`’s `policy_loss`](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/qvr_lm/objectives.py#L410-L480), `clipped` applies the upper bound for a positive advantage and the lower bound for a negative advantage before exponentiating the log ratio. A caller decides whether to average these contributions over actions, traces, or prompts.
+
+```qvr
+define total(origin : Real, values : D.List[Real]) : Real !{} =
+    D.List.fold[Real, Real](none, add, values)
+where
+    define none(u : Unit) : Real !{} =
+        return 0.0
+    define add(first : Real, later : Real) : Real !{} =
+        return (first - origin) + later
+
+define deviations(origin : Real, mean : Real, values : D.List[Real]) : Real !{} =
+    D.List.fold[Real, Real](none, add, values)
+where
+    define none(u : Unit) : Real !{} =
+        return 0.0
+    define add(value : Real, later : Real) : Real !{} =
+        let offset = (value - origin) - mean
+        return offset * offset + later
+
+define normalize(origin : Real, mean : Real, stdev : Real, rewards : D.List[Real]) : D.List[Real] !{} =
+    D.List.map[Real, Real](advantage, rewards)
+where
+    define advantage(value : Real) : Real !{} =
+        return select(stdev > 0.0, ((value - origin) - mean) / select(stdev > 0.0, stdev, 1.0), 0.0)
+
+export define advantages(rewards : D.List[Real]) : D.Option[D.List[Real]] !{} =
+    case rewards
+        D.Cons(first, D.Cons(_, _)) =>
+            let count <- D.length[Real](rewards)
+            let sum <- total(first, rewards)
+            let mean = sum / real(count)
+            let spread <- deviations(first, mean, rewards)
+            let stdev = sqrt(spread / real(count))
+            let result <- normalize(first, mean, stdev, rewards)
+            return D.Some(result)
+        _ =>
+            return D.None
+
+export define clipped(log_ratio : Real, advantage : Real, radius : Real) : D.Option[Real] !{} =
+    if not (radius >= 0.0 && radius < 1.0) then
+        return D.None
+    else
+        if advantage == 0.0 then
+            return D.Some(0.0)
+        else
+            if advantage > 0.0 then
+                let upper = log(1.0 + radius)
+                return D.Some(-exp(select(log_ratio > upper, upper, log_ratio)) * advantage)
+            else
+                let lower = log(1.0 - radius)
+                return D.Some(-exp(select(log_ratio < lower, lower, log_ratio)) * advantage)
+```
+
+The tests below check three refused radii, namely 1.5, −0.2, and 1, and the two values at a radius of zero. With a radius of zero both bounds on the log ratio are $\log 1 = 0$, so the ratio is clipped to one and the loss is the negated advantage: $-1$ for a ratio of 2 with advantage 1, and $1$ for a ratio of $1/2$ with advantage $-1$.
+
+```qvr
+define refused(ratio : Real, advantage : Real, radius : Real) : Bool !{} =
+    let loss <- clipped(log(ratio), advantage, radius)
+    case loss
+        D.None =>
+            return true
+        D.Some(_) =>
+            return false
+
+define accepted_loss(ratio : Real, advantage : Real, radius : Real) : Real !{} =
+    let loss <- clipped(log(ratio), advantage, radius)
+    case loss
+        D.None =>
+            return 0.0
+        D.Some(value) =>
+            return value
+
+test "a radius outside the unit interval is refused" [numbers=float64] =
+    expect refused(0.5, -1.0, 1.5)
+    expect refused(1.0, 2.0, -0.2)
+    expect refused(1.0, 0.0, 1.0)
+
+test "a radius of zero clips the ratio to one" [numbers=float64] =
+    expect not refused(2.0, 1.0, 0.0)
+    expect accepted_loss(2.0, 1.0, 0.0) == -1.0 within 1e-12
+    expect accepted_loss(0.5, -1.0, 0.0) == 1.0 within 1e-12
+```
+
+A training caller holds the old log probabilities, verifier rewards, and group advantages fixed when it differentiates. Differentiating through the current policy's scores then gives the derivative of the stated surrogate and no gradient through a sampled action.
+
+## References
+
+- Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal policy optimization algorithms. [arXiv:1707.06347](https://doi.org/10.48550/arXiv.1707.06347)
+- Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y. K., Wu, Y., & Guo, D. (2024). DeepSeekMath: Pushing the limits of mathematical reasoning in open language models. [arXiv:2402.03300](https://doi.org/10.48550/arXiv.2402.03300)

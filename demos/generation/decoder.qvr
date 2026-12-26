@@ -1,0 +1,81 @@
+import parameterizations.readers as R
+import neural.linear as Linear
+import neural.normalization as Norm
+import attention as A
+import transformers.block as B
+import transformers.decoder as LM
+import neural_lm as Score
+import std.data as Data
+import reasoning.control as C
+import reasoning.verification as V
+
+family Tokens : Type = Int[Fin 48]
+family Stream : Type = Real[Fin 48, Fin 32]
+family Mask : Type = Bool[Fin 48, Fin 48]
+family Graph : Type = Real[Fin 9, Fin 32]
+family Projection : Type = Real[Fin 32, Fin 512]
+family Matrix : Type = Real[Fin 32, Fin 32]
+family Gain : Type = Real[Fin 32]
+family Queries : Type = Real[Fin 4, Fin 32, Fin 8]
+family Banks : Type = Real[Fin 2, Fin 32, Fin 8]
+family Output : Type = Real[Fin 4, Fin 8, Fin 32]
+family Up : Type = Real[Fin 32, Fin 64]
+family Down : Type = Real[Fin 64, Fin 32]
+family Block : Type = {q : Queries, key : Banks, val : Banks, out : Output, a : Gain, b : Gain, up : Up, down : Down}
+family Scores : Type = {word : Real[Fin 48, Fin 512], copy : Real[Fin 48, Fin 9]}
+
+define visibility(ids : Tokens) : Mask !{} =
+    let query = for i : Fin 48. true
+    let key = for i : Fin 48. ids[i] != 0
+    let segment = for i : Fin 48. 0
+    let positions = for i : Fin 48. int(i)
+    A.visibility[48,48](query,key,segment,segment,positions,positions,true)
+
+define gqa(x : Stream, mask : Mask, w : Block) : Stream !{} =
+    let assignment = [0,0,1,1]
+    let heads : B.Attention[32,8,8,4,2] = {gain=w.a, query=w.q, key=w.key, value=w.val, out=w.out, assignment=assignment}
+    let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
+    B.decode[48,31,8,8,4,2,64](heads,ffn,x,mask)
+
+instance shared : R.Reader[Block]
+
+define step(x : Stream, mask : Mask) : Stream !{shared} =
+    let w <- perform shared.ask()
+    gqa(x,mask,w)
+
+define loop(x : Stream, mask : Mask, w : Block, passes : Int) : Stream !{} =
+    let masks <- Data.replicate[Mask](passes, mask)
+    handle shared with R.reading[Block,Stream](w) in
+        Data.fold_left[Mask,Stream](step,x,masks)
+
+export define requests(x : Stream, mask : Mask, w : Block, passes : Int) : Int !{} =
+    let masks <- Data.replicate[Mask](passes, mask)
+    handle shared with R.counting[Block,Stream](w,0) in
+        Data.fold_left[Mask,Stream](step,x,masks)
+
+define readout(hidden : Stream, graph : Graph, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
+    let z <- Norm.rms[48,31](hidden,gain)
+    let words <- LM.readout[48,32,512](z,word)
+    let query <- Linear.project[48,32,32](z,pointer)
+    let slots = matmul(query,transpose(graph))
+    return {word=words,copy=slots}
+
+export define forward(ids : Tokens, passes : Int, token : Real[Fin 512, Fin 32], position : Stream, w : Block, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
+    let embedded <- LM.embed[48,32,512](ids,token)
+    let x = embedded + position
+    let graph = for i : Fin 9. x[int(i)]
+    let mask <- visibility(ids)
+    let hidden <- loop(x,mask,w,passes)
+    readout(hidden,graph,gain,word,pointer)
+
+export define distribution(scores : Real[Fin 1,Fin 521], allowed : Bool[Fin 1,Fin 521]) : Real[Fin 1,Fin 521] !{} =
+    A.weights[1,521](scores,allowed)
+
+export define plan_loss(scores : Real[Fin 2], target : Int) : Real !{} =
+    let logp <- Score.symbol[2](scores,target)
+    return 0.0 - logp
+
+family Claim : Type = V.Claim
+
+export define verify(claim : Claim, edge : Claim, id : String) : V.Verdict !{} =
+    V.matches(claim, edge, id)

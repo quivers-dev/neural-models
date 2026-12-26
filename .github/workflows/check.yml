@@ -1,0 +1,269 @@
+name: Check and release the workspace
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: neural-models-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  OMP_NUM_THREADS: "1"
+  GIT_TERMINAL_PROMPT: "0"
+
+jobs:
+  layout:
+    name: Check the workspace layout
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      members: ${{ steps.members.outputs.members }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Check the members and list them
+        id: members
+        run: |
+          python -m pytest -q checks
+          qvr ci layout
+
+  source:
+    name: Check ${{ matrix.member }} (${{ matrix.os }})
+    needs: layout
+    strategy:
+      fail-fast: false
+      matrix:
+        member: ${{ fromJSON(needs.layout.outputs.members) }}
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    concurrency:
+      group: qvr-source-${{ github.ref }}-${{ matrix.member }}-${{ matrix.os }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Check the member against its path-linked siblings
+        # qvr ci source runs pytest from the staged client after building it.
+        # Exercise the loopback server there while the linked sources exist.
+        env:
+          PYTEST_ADDOPTS: ${{ matrix.member == 'generation' && '../../demos/generation/tests/test_live.py' || '' }}
+        run: qvr ci source --member "${{ matrix.member }}"
+
+  composition:
+    name: Compare nested blocks and checked incremental steps with PyTorch
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Stage the same library sources for timing
+        run: python .github/stage.py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quivers-dev/quivers
+          ref: 1aab9f23152a5b13ec6aa76299403489146c8559 # v0.98.0 parity harness
+          path: .timing
+          sparse-checkout: tests/benchmarks/parity
+          persist-credentials: false
+      - name: Compare the two pairs with PyTorch on one runner
+        run: |
+          cd "$QVR_NEURAL_SOURCE"
+          python benchmarks/matrix.py --composition \
+            --case prefill_128_2 --case nested_128_2 --case advance_128 --case checked_128 \
+            --quivers-checkout "$GITHUB_WORKSPACE/.timing" --report "$RUNNER_TEMP/composition.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: timing-composition
+          path: ${{ runner.temp }}/composition.json
+          if-no-files-found: warn
+
+  demos:
+    name: Exercise ${{ matrix.suite }}
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [models, generation, solver]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22.22.0"
+          package-manager-cache: false
+      - name: Prepare pinned sources
+        run: python .github/stage.py ${{ matrix.suite != 'models' && matrix.suite || '' }}
+      - name: Check the saved models and graph offline
+        if: matrix.suite == 'models'
+        run: |
+          cmp demos/generation/generation.txt examples/generation/src/generation.qvr.md
+          (cd demos/solver && node check.js)
+          python -m pytest -q demos/generation/tests/test_model.py
+          cd demos/generation
+          python -m pytest -q corpus_test.py model_test.py test_*.py
+          python definitions.py | cmp - definitions.json
+      - name: Exercise static and native pages in Chrome
+        if: matrix.suite != 'models'
+        run: bash .github/check-browser.sh "${{ matrix.suite }}"
+
+  timings:
+    name: Compare ${{ matrix.suite }} with PyTorch
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [matrix, generation, decoder]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Prepare pinned sources
+        run: python .github/stage.py ${{ matrix.suite == 'generation' && 'generation' || '' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quivers-dev/quivers
+          ref: 1aab9f23152a5b13ec6aa76299403489146c8559 # v0.98.0
+          path: .timing
+          sparse-checkout: tests/benchmarks/parity
+          persist-credentials: false
+      - name: Compare forward, training and isolated backward execution
+        run: |
+          core="$GITHUB_WORKSPACE/.timing"
+          cd "$QVR_NEURAL_SOURCE"
+          case "${{ matrix.suite }}" in
+            matrix|generation)
+              python benchmarks/${{ matrix.suite }}.py --quivers-checkout "$core" --report "$RUNNER_TEMP/results.json"
+              ;;
+            decoder)
+              for mode in "" "--backward-only"; do
+                python benchmarks/decoder.py --executor compiled --quivers-checkout "$core" --case decode --case grouped $mode
+                python packages/parameterizations/benchmarks/reindex.py --executor compiled --quivers-checkout "$core" $mode
+              done
+              ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.suite != 'decoder'
+        with:
+          name: timing-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results.json
+          if-no-files-found: error
+
+  mutations:
+    name: Check source mutations (${{ matrix.group }})
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - parameterizations reasoning
+          - neural_lm solver
+          - attention neural
+          - transformers
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Exercise the checked operations on changed sources
+        run: python checks/mutations.py ${{ matrix.group }}
+
+  plan:
+    name: Plan publication at the verified tag
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      plan-sha256: ${{ steps.plan.outputs.sha256 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Check the released dependency requirements and the successful main run
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: qvr ci plan --plan "$RUNNER_TEMP/qvr-publication-plan.json"
+      - name: Save the publication plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qvr-publication-plan
+          path: ${{ runner.temp }}/qvr-publication-plan.json
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish the member and workspace records
+    needs: plan
+    environment: package-index
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: neural-models-atproto-publication
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Download the checked publication plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qvr-publication-plan
+          path: ${{ runner.temp }}/qvr-release-plan
+      - name: Publish the verified tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QVR_ATPROTO_IDENTIFIER: quivers.dev
+          QVR_ATPROTO_APP_PASSWORD: ${{ secrets.QVR_ATPROTO_APP_PASSWORD }}
+          QVR_PUBLICATION_PLAN_SHA256: ${{ needs.plan.outputs.plan-sha256 }}
+        run: qvr ci publish --plan "$RUNNER_TEMP/qvr-release-plan/qvr-publication-plan.json"
+
+  verify:
+    name: Verify the public workspace and member records
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - run: qvr ci verify

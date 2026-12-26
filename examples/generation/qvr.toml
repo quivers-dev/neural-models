@@ -1,0 +1,14 @@
+[package]
+name = "generation"
+version = "0.1.0"
+description = "Graph-conditioned generation with tied residual layers"
+quivers = ">=0.99"
+source = "src"
+modules = ["generation"]
+
+[dependencies]
+reasoning = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/reasoning" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+transformers = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/transformers" }
+attention = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/attention" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }

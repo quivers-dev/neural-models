@@ -1,0 +1,77 @@
+{
+  "programs": [
+    {
+      "term": "Then(Block, Readout)",
+      "result": "Scores",
+      "passes": 1
+    },
+    {
+      "term": "Then(Twice(Block), Readout)",
+      "result": "Scores",
+      "passes": 2
+    },
+    {
+      "term": "Then(Twice(Twice(Block)), Readout)",
+      "result": "Scores",
+      "passes": 4
+    },
+    {
+      "term": "Twice(Readout)",
+      "result": null,
+      "passes": null
+    },
+    {
+      "term": "Then(Readout, Block)",
+      "result": null,
+      "passes": null
+    },
+    {
+      "term": "Twice(Block)",
+      "result": "Hidden",
+      "passes": null
+    }
+  ],
+  "obligation": "established",
+  "depth": 2,
+  "priors": [
+    {
+      "prior": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "posterior": [
+        [
+          0.29276020436087896,
+          0.3402589801494867,
+          0.36698081548963446
+        ],
+        [
+          0.5399218820097307,
+          0.29806961666593557,
+          0.16200850132433386
+        ]
+      ]
+    },
+    {
+      "prior": [
+        0.5714285714285714,
+        0.2857142857142857,
+        0.14285714285714285
+      ],
+      "posterior": [
+        [
+          0.5278431004864158,
+          0.30674140879656203,
+          0.16541549071702216
+        ],
+        [
+          0.7401677386145771,
+          0.20430873564165264,
+          0.055523525743770355
+        ]
+      ]
+    }
+  ],
+  "model_sha256": "d12001b0254d60d02b9ffc21b1c18daede32f296769b2327f3aa6594c8ca3e95"
+}

@@ -1,0 +1,11 @@
+[package]
+name = "attention"
+version = "0.1.0"
+description = "Masked attention over distinct streams and explicit assignments of heads to parameter banks."
+quivers = ">=0.98"
+source = "src"
+modules = ["attention", "attention.banks", "attention.positions", "attention.cache"]
+examples = ["visibility", "history"]
+
+[dependencies]
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }

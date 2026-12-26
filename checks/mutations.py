@@ -40,6 +40,7 @@ def detect(case, source, roots):
                 error = module.get("error", "")
                 identifier = case["name"].split("-")[0]
                 expected = {
+                    "PM1": "[qiec-call] call to 'G.read' argument 0: expected G.Source, got F.Source",
                     "MS10": "static assertion failed: ordered_pair()",
                     "CX1": "static assertion failed: ordered_pair()",
                     "TH1": "violates the law 'unfold'",

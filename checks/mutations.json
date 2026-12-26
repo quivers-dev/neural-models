@@ -123,7 +123,7 @@
     "name": "TM3b-attention-transposed-mask",
     "file": "packages/transformers/src/transformers/models.qvr.md",
     "old": "let a <- B.attend_normalized(p, z, x.mask)",
-    "new": "let a <- B.attend_normalized(p, z, for i : S.Rows, j : S.Rows. x.mask[j, i])",
+    "new": "let a <- B.attend_normalized(p, z, for i : S.Rows, j : S.Rows. x.mask[int(j), int(i)])",
     "tests": [
       "packages/transformers/src/transformers/models.qvr.md",
       "packages/transformers/src/transformers/examples/layers.qvr.md"

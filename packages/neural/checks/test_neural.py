@@ -28,9 +28,9 @@ define affine(x : X, w : D, b : Real[Fin 4]) : Y !{} =
 define factor(x : X, a : Real[Fin 3,Fin 2], b : Real[Fin 2,Fin 4]) : Y !{} =
     L.factored[2,3,2,4](x,a,b)
 define layer(x : X, g : G, b : G) : X !{} =
-    Norm.layer[2,3](x,g,b)
+    Norm.layer[2,2](x,g,b)
 define rms(x : X, g : G) : X !{} =
-    Norm.rms[2,3](x,g)
+    Norm.rms[2,2](x,g)
 
 module Add : R.Combine
     export family T : Type = X
@@ -176,3 +176,14 @@ define wrong(x : Real[Fin 2, Fin 3], w : Real[Fin 5, Fin 4]) : Real[Fin 2, Fin 4
     with pytest.raises(QiecDiagnosticError, match="expected Real") as failure:
         loads(bad, roots=ROOTS)
     assert "5" in str(failure.value) and "3" in str(failure.value)
+
+
+@pytest.mark.parametrize("call", ["Norm.rms(x, g)", "Norm.layer(x, g, g)"])
+def test_empty_rows_refused_before_execution(call):
+    source = f"""
+import neural.normalization as Norm
+define empty(x : Real[Fin 1, Fin 0], g : Real[Fin 0]) : Real[Fin 1, Fin 0] !{{}} =
+    {call}
+"""
+    with pytest.raises(QiecDiagnosticError, match="nat_add"):
+        loads(source, roots=ROOTS)

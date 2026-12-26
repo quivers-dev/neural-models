@@ -21,10 +21,10 @@ define compare() : Real[Fin 2] !{} =
     let heads : B.Attention[1,1,1,2,1] = {gain=[1.0], query=[[[1.0]],[[-1.0]]], key=[[[1.0]]], value=[[[2.0]]], out=[[[1.0]],[[0.5]]], assignment=[0,0]}
     let feed : B.FeedForward[1,1] = {gain=[1.0], up=[[1.0]], down=[[0.5]]}
     let mask = [[true,false],[true,true]]
-    let full <- B.decode[2,1,1,1,2,1,1](heads,feed,x,mask)
+    let full <- B.decode[2,0,1,1,2,1,1](heads,feed,x,mask)
     let empty <- C.empty_banks[2,1,1,1](19)
-    let a <- B.step[2,1,1,1,2,1,1](empty,19,heads,feed,[x[0]],8,0,true,false)
-    let b <- B.step[2,1,1,1,2,1,1](a.state,19,heads,feed,[x[1]],9,0,true,false)
+    let a <- B.step[2,0,1,1,2,1,1](empty,19,heads,feed,[x[0]],8,0,true,false)
+    let b <- B.step[2,0,1,1,2,1,1](a.state,19,heads,feed,[x[1]],9,0,true,false)
     return [full[0,0]-a.output[0,0],full[1,0]-b.output[0,0]]
 
 test "both prefixes match the full decoder" [numbers=float64] =

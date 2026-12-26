@@ -4,47 +4,33 @@ A causal decoder assigns a probability to a string only once the probability of 
 
 ## Computing all next-symbol logits
 
-`logits` feeds the start marker followed by the observed tokens to a decoder block and applies a vocabulary readout at each position. The block is stated as `Model` instances: an attention branch and a position-wise branch, each a residual step `Residual(Add, ...)`, composed by `Sequential`, with the [block's](../../../packages/transformers/src/transformers/block.qvr.md) record families as parameters. The trained query projection enters the attention branch's record, and the other projections are fixed. During a full-sequence pass, the causal mask keeps each row independent of its later inputs. During incremental rescoring, the implementation recomputes the same allowed prefix from a padded sequence. See [Vaswani et al. (2017, §§3.1, 3.2.3 and 3.4)](https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=3).
+`logits` feeds the start marker followed by the observed tokens to a decoder block and applies a vocabulary readout at each position. The block is stated as `Model` instances: the functor `Models.Block` composes an attention branch and a position-wise branch, each with the same residual addition, with the [block's](../../../packages/transformers/src/transformers/block.qvr.md) record families as parameters. The trained query projection enters the attention branch's record, and the other projections are fixed. During a full-sequence pass, the causal mask keeps each row independent of its later inputs. During incremental rescoring, the implementation recomputes the same allowed prefix from a padded sequence. See [Vaswani et al. (2017, §§3.1, 3.2.3 and 3.4)](https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=3).
 
 ```qvr
 import std.data as D
 import lm.autoregressive as AR
-import neural.residual as R
+import transformers.models as Models
 import neural_lm as LM
-import parameterizations.models as M
+import neural.normalization as Norm
 import transformers.block as B
 import transformers.decoder as T
 
-family Rows : Type = Real[Fin 3, Fin 2]
-family Visible : Type = Bool[Fin 3, Fin 3]
-family Stream : Type = {rows : Rows, mask : Visible}
+module Shape : Models.Normalized
+    export family Rows : Type = Fin 3
+    export family Width : Type = Fin 2
+    export family Key : Type = Fin 1
+    export family Value : Type = Fin 2
+    export family Heads : Type = Fin 1
+    export family Banks : Type = Fin 1
+    export family Hidden : Type = Fin 1
+    export family Vocabulary : Type = Fin 3
+    export define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{} =
+        Norm.rms(x, gain)
 
-module Add : R.Combine
-    export family T : Type = Stream
-    export define zero() : Stream !{} =
-        let rows = for i : Fin 3, j : Fin 2. 0.0
-        let mask = for i : Fin 3, j : Fin 3. true
-        return {rows = rows, mask = mask}
-    export define combine(x : Stream, update : Stream) : Stream !{} =
-        return {rows = x.rows + update.rows, mask = x.mask}
-
-module Heads : M.Model
-    export family P : Type = B.Attention[2,1,2,1,1]
-    export family Input : Type = Stream
-    export family Output : Type = Stream
-    export define apply(p : B.Attention[2,1,2,1,1], x : Stream) : Stream !{} =
-        let a <- B.attend[3,2,1,2,1,1](p, x.rows, x.mask)
-        return {rows = a, mask = x.mask}
-
-module Feed : M.Model
-    export family P : Type = B.FeedForward[2,1]
-    export family Input : Type = Stream
-    export family Output : Type = Stream
-    export define apply(p : B.FeedForward[2,1], x : Stream) : Stream !{} =
-        let u <- B.feed[3,2,1](p, x.rows)
-        return {rows = u, mask = x.mask}
-
-module Block = M.Sequential(R.Residual(Add, Heads), R.Residual(Add, Feed))
+module Add = Models.Add(Shape)
+module Heads = Models.Attention(Shape)
+module Feed = Models.PositionWise(Shape)
+module Block = Models.Block(Add, Heads, Feed)
 
 export define logits(tokens : Int[Fin 3], table : Real[Fin 3, Fin 2], output : Real[Fin 2, Fin 3], query : Real[Fin 1, Fin 2, Fin 1]) : Real[Fin 3, Fin 3] !{} =
     let x <- T.embed[3,2,3](tokens, table)

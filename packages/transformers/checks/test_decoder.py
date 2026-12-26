@@ -14,8 +14,9 @@ ROOTS = tuple(
 
 CLIENT = """
 import attention.banks as A
-import neural.residual as R
+import transformers.models as Models
 import parameterizations.models as M
+import neural.normalization as Norm
 import transformers.block as B
 import transformers.decoder as D
 import transformers as S
@@ -32,39 +33,28 @@ family Up : Type = Real[Fin 8, Fin 4]
 family Down : Type = Real[Fin 4, Fin 8]
 family Layer : Type = B.Block[8,2,3,4,2,4]
 family Visible : Type = Bool[Fin 3, Fin 3]
-family Stream : Type = {rows : X, mask : Visible}
 
 define block(q : Q, k : K, v : V, o : O, assignment : Int[Fin 4], a : G, b : G, u : Up, w : Down, x : X, mask : Visible) : X !{} =
     let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = k, value = v, out = o, assignment = assignment}
     let ffn : B.FeedForward[8,4] = {gain = b, up = u, down = w}
-    B.decode[3,8,2,3,4,2,4](heads, ffn, x, mask)
+    B.decode[3,7,2,3,4,2,4](heads, ffn, x, mask)
 
-module Add : R.Combine
-    export family T : Type = Stream
-    export define zero() : Stream !{} =
-        let rows = for i : Fin 3, j : Fin 8. 0.0
-        let mask = for i : Fin 3, j : Fin 3. true
-        return {rows = rows, mask = mask}
-    export define combine(x : Stream, update : Stream) : Stream !{} =
-        return {rows = x.rows + update.rows, mask = x.mask}
+module Shape : Models.Normalized
+    export family Rows : Type = Fin 3
+    export family Width : Type = Fin 8
+    export family Key : Type = Fin 2
+    export family Value : Type = Fin 3
+    export family Heads : Type = Fin 4
+    export family Banks : Type = Fin 2
+    export family Hidden : Type = Fin 4
+    export family Vocabulary : Type = Fin 5
+    export define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{} =
+        Norm.rms(x, gain)
 
-module Heads : M.Model
-    export family P : Type = B.Attention[8,2,3,4,2]
-    export family Input : Type = Stream
-    export family Output : Type = Stream
-    export define apply(p : B.Attention[8,2,3,4,2], x : Stream) : Stream !{} =
-        let a <- B.attend[3,8,2,3,4,2](p, x.rows, x.mask)
-        return {rows = a, mask = x.mask}
-
-module Feed : M.Model
-    export family P : Type = B.FeedForward[8,4]
-    export family Input : Type = Stream
-    export family Output : Type = Stream
-    export define apply(p : B.FeedForward[8,4], x : Stream) : Stream !{} =
-        let u <- B.feed[3,8,4](p, x.rows)
-        return {rows = u, mask = x.mask}
-
-module Block = M.Sequential(R.Residual(Add, Heads), R.Residual(Add, Feed))
+module Add = Models.Add(Shape)
+module Heads = Models.Attention(Shape)
+module Feed = Models.PositionWise(Shape)
+module Block = Models.Block(Add, Heads, Feed)
 module Deep = M.Stack(Block)
 
 define composed(first : Layer, second : Layer, x : X, mask : Visible) : X !{} =
@@ -76,7 +66,7 @@ module Attend : M.Model
     export family Input : Type = X
     export family Output : Type = X
     export define apply(p : Params, x : X) : X !{} =
-        let mask = for i : Fin 3, j : Fin 3. i >= j
+        let mask = for i : Fin 3, j : Fin 3. int(i) >= int(j)
         A.grouped[3,3,8,8,2,3,8,4,2](x,x,p.q,p.k,p.v,p.o,[0,1,0,1],mask)
 
 module Layers = M.Stack(Attend)

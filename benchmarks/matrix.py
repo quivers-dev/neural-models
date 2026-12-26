@@ -30,26 +30,26 @@ import transformers.decoder as T
 import lm.objectives as O
 import attention.cache as C
 
-define advance[n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](state : C.Banks[n,g,k,k], revision : Int, x : Real[Fin 1,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], position : Int, segment : Int, active : Bool, evict : Bool, a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : {state : C.Banks[n,g,k,k], accepted : Bool, output : Real[Fin 1,Fin d]} !{} =
-    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
-    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
-    B.step[n,d,k,k,h,g,f](state,revision,heads,ffn,x,position,segment,active,evict)
+define advance[n : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](state : C.Banks[n,g,k,k], revision : Int, x : Real[Fin 1,Fin nat_add(w, 1)], q : Real[Fin h,Fin nat_add(w, 1),Fin k], key : Real[Fin g,Fin nat_add(w, 1),Fin k], val : Real[Fin g,Fin nat_add(w, 1),Fin k], out : Real[Fin h,Fin k,Fin nat_add(w, 1)], ix : Int[Fin h], position : Int, segment : Int, active : Bool, evict : Bool, a : Real[Fin nat_add(w, 1)], b : Real[Fin nat_add(w, 1)], up : Real[Fin nat_add(w, 1),Fin f], down : Real[Fin f,Fin nat_add(w, 1)]) : {state : C.Banks[n,g,k,k], accepted : Bool, output : Real[Fin 1,Fin nat_add(w, 1)]} !{} =
+    let heads : B.Attention[nat_add(w, 1),k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}
+    B.step[n,w,k,k,h,g,f](state,revision,heads,ffn,x,position,segment,active,evict)
 
 
-define prefill[n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin n,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin n,Fin d] !{} =
-    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
-    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
-    B.decode[n,d,k,k,h,g,f](heads,ffn,x,mask)
+define prefill[n : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin n,Fin nat_add(w, 1)], q : Real[Fin h,Fin nat_add(w, 1),Fin k], key : Real[Fin g,Fin nat_add(w, 1),Fin k], val : Real[Fin g,Fin nat_add(w, 1),Fin k], out : Real[Fin h,Fin k,Fin nat_add(w, 1)], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin nat_add(w, 1)], b : Real[Fin nat_add(w, 1)], up : Real[Fin nat_add(w, 1),Fin f], down : Real[Fin f,Fin nat_add(w, 1)]) : Real[Fin n,Fin nat_add(w, 1)] !{} =
+    let heads : B.Attention[nat_add(w, 1),k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}
+    B.decode[n,w,k,k,h,g,f](heads,ffn,x,mask)
 
-define batch[m : Nat, n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin m,Fin n,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin m,Fin n,Fin d] !{} =
+define batch[m : Nat, n : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin m,Fin n,Fin nat_add(w, 1)], q : Real[Fin h,Fin nat_add(w, 1),Fin k], key : Real[Fin g,Fin nat_add(w, 1),Fin k], val : Real[Fin g,Fin nat_add(w, 1),Fin k], out : Real[Fin h,Fin k,Fin nat_add(w, 1)], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin nat_add(w, 1)], b : Real[Fin nat_add(w, 1)], up : Real[Fin nat_add(w, 1),Fin f], down : Real[Fin f,Fin nat_add(w, 1)]) : Real[Fin m,Fin n,Fin nat_add(w, 1)] !{} =
     let ids = for i : Fin m. i
-    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
-    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
+    let heads : B.Attention[nat_add(w, 1),k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}
     traverse(ids, i -> B.decode(heads,ffn,x[i],mask))
 
-define history[s : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin 1,Fin d], q : Real[Fin h,Fin 1,Fin k], key : Real[Fin g,Fin s,Fin k], val : Real[Fin g,Fin s,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin 1,Fin s], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin 1,Fin d] !{} =
-    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
-    B.from_banks[1,s,d,k,k,h,g,f](ffn,out,ix,x,q,key,val,mask)
+define history[s : Nat, w : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin 1,Fin nat_add(w, 1)], q : Real[Fin h,Fin 1,Fin k], key : Real[Fin g,Fin s,Fin k], val : Real[Fin g,Fin s,Fin k], out : Real[Fin h,Fin k,Fin nat_add(w, 1)], ix : Int[Fin h], mask : Bool[Fin 1,Fin s], b : Real[Fin nat_add(w, 1)], up : Real[Fin nat_add(w, 1),Fin f], down : Real[Fin f,Fin nat_add(w, 1)]) : Real[Fin 1,Fin nat_add(w, 1)] !{} =
+    let ffn : B.FeedForward[nat_add(w, 1),f] = {gain=b, up=up, down=down}
+    B.from_banks[1,s,w,k,k,h,g,f](ffn,out,ix,x,q,key,val,mask)
 
 define factors[r : Nat](x : Real[Fin 128,Fin 512], u : Real[Fin 512, Fin r], v : Real[Fin r,Fin 512]) : Real[Fin 128,Fin 512] !{} =
     L.factored[128,512,r,512](x,u,v)
@@ -191,7 +191,7 @@ def cases():
             up=real(512, 1024),
             down=real(1024, 512),
         )
-        dims = dict(n=length, d=512, h=8, g=banks, k=64, f=1024)
+        dims = dict(n=length, w=511, h=8, g=banks, k=64, f=1024)
         yield f"prefill_{length}_{banks}", "prefill", dims, inputs, decoder, 1
         if banks == 2:
             history = {
@@ -206,7 +206,7 @@ def cases():
             yield (
                 f"history_{length}",
                 "history",
-                dict(s=length, d=512, h=8, g=banks, k=64, f=1024),
+                dict(s=length, w=511, h=8, g=banks, k=64, f=1024),
                 history,
                 decoder,
                 1,
@@ -284,7 +284,7 @@ def main():
             "transformers",
             "neural_lm",
         )
-    ) + (WORKSPACE.parents[1] / "lm",)
+    ) + (Path(os.environ.get("QVR_LM_SOURCE", WORKSPACE.parents[1] / "lm")),)
     start = perf_counter()
     program = loads(SOURCE, roots=roots)
     report = {

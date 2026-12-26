@@ -24,10 +24,10 @@ export define prefix(ids : Int[Fin 12], token : Real[Fin 512,Fin 32], position :
     let segment = for i : Fin 12. 0
     let index = for i : Fin 12. int(i)
     let mask <- A.visibility[12,12](all,valid,segment,segment,index,index,true)
-    return {x=x,graph=for i : Fin 9. x[i],mask=mask}
+    return {x=x,graph=for i : Fin 9. x[int(i)],mask=mask}
 
 export define project(row : Row, graph : Memory, head : Head) : {word : Real[Fin 512], copy : Real[Fin 9]} !{} =
-    let z <- N.rms[1,32](row,head.gain)
+    let z <- N.rms[1,31](row,head.gain)
     let words <- LM.readout[1,32,512](z,head.word)
     let pointer = matmul(matmul(z,head.pointer),transpose(graph))
     return {word=words[0],copy=pointer[0]}
@@ -37,7 +37,7 @@ export define regroup[g : Nat](x : Rows, mask : Mask, w : Block, source : Int[Fi
     let values = for i : Fin g. w.val[source[i]]
     let heads : B.Attention[32,8,8,4,g] = {gain=w.a, query=w.q, key=keys, value=values, out=w.out, assignment=assignment}
     let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
-    B.decode[12,32,8,8,4,g,64](heads,ffn,x,mask)
+    B.decode[12,31,8,8,4,g,64](heads,ffn,x,mask)
 
 family Plane : Type = Real[Fin 12, Fin 8]
 
@@ -47,7 +47,7 @@ define rotate(x : Plane, positions : Int[Fin 12]) : Plane !{} =
     return for i : Fin 12. [r[i,0,0],r[i,0,1],r[i,1,0],r[i,1,1],r[i,2,0],r[i,2,1],r[i,3,0],r[i,3,1]]
 
 export define rotary(x : Rows, mask : Mask, w : Block, positions : Int[Fin 12]) : Rows !{} =
-    let z <- N.rms[12,32](x,w.a)
+    let z <- N.rms[12,31](x,w.a)
     let q = matmul(z,w.q)
     let k = matmul(z,w.key)
     let v = matmul(z,w.val)
@@ -56,7 +56,7 @@ export define rotary(x : Rows, mask : Mask, w : Block, positions : Int[Fin 12]) 
     let qs <- traverse(heads,i -> rotate(q[i],positions))
     let ks <- traverse(banks,i -> rotate(k[i],positions))
     let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
-    B.from_banks[12,12,32,8,8,4,2,64](ffn,w.out,[0,0,1,1],x,qs,ks,v,mask)
+    B.from_banks[12,12,31,8,8,4,2,64](ffn,w.out,[0,0,1,1],x,qs,ks,v,mask)
 
 family PolicyInput : Type = {mask : Mask, weights : Block}
 
@@ -78,4 +78,4 @@ export define start[size : Nat](revision : Int) : Cache.Banks[size,2,8,8] !{} =
 export define append[size : Nat](state : Cache.Banks[size,2,8,8], revision : Int, x : Row, w : Block, pos : Int, evict : Bool) : {state : Cache.Banks[size,2,8,8], accepted : Bool, output : Row} !{} =
     let heads : B.Attention[32,8,8,4,2] = {gain=w.a, query=w.q, key=w.key, value=w.val, out=w.out, assignment=[0,0,1,1]}
     let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
-    B.step[size,32,8,8,4,2,64](state,revision,heads,ffn,x,pos,0,true,evict)
+    B.step[size,31,8,8,4,2,64](state,revision,heads,ffn,x,pos,0,true,evict)

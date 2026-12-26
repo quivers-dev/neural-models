@@ -262,7 +262,7 @@ export define decoder_scores(shared : Real[Fin 1, Fin 3, Fin 2], output : Weight
     let down = [[0.17,-0.11,0.04]]
     let heads : B.Attention[3,2,3,1,1] = {gain=gain, query=shared, key=shared, value=identity, out=identity, assignment=[0]}
     let ffn : B.FeedForward[3,1] = {gain=gain, up=up, down=down}
-    let states <- B.decode[3,3,2,3,1,1,1](heads,ffn,x,mask)
+    let states <- B.decode[3,2,2,3,1,1,1](heads,ffn,x,mask)
     N.readout[3,3,3](states,output)
 
 export define decoder(shared : Real[Fin 1, Fin 3, Fin 2], output : Weights, left : Int, right : Int, expected : Bool) : Summary !{} =

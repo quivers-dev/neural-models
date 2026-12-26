@@ -6,10 +6,11 @@ A decoder block is two residual steps in sequence, and a decoder is a stack of b
 import std.data as D
 import neural.residual as R
 import parameterizations.models as M
+import neural.normalization as Norm
 import transformers.block as B
 import transformers.models as T
 
-module Small : T.Shape
+module Small : T.Normalized
     export family Rows : Type = Fin 3
     export family Width : Type = Fin 4
     export family Key : Type = Fin 2
@@ -18,6 +19,8 @@ module Small : T.Shape
     export family Banks : Type = Fin 1
     export family Hidden : Type = Fin 3
     export family Vocabulary : Type = Fin 5
+    export define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{} =
+        Norm.rms(x, gain)
 
 module Add = T.Add(Small)
 module Attention = T.Attention(Small)
@@ -83,7 +86,7 @@ define block_gap() : Real !{} =
     let p <- first()
     let x <- input()
     let y <- Block.apply(p, x)
-    let z <- B.decode[3,4,2,2,2,1,3](p.left, p.right, x.rows, x.mask)
+    let z <- B.decode[3,3,2,2,2,1,3](p.left, p.right, x.rows, x.mask)
     return amax(amax(abs(y.rows - z)))
 
 define stack_gap() : Real !{} =
@@ -91,8 +94,8 @@ define stack_gap() : Real !{} =
     let q <- second()
     let x <- input()
     let y <- Deep.apply(D.Cons(p, D.Cons(q, D.Nil)), x)
-    let a <- B.decode[3,4,2,2,2,1,3](p.left, p.right, x.rows, x.mask)
-    let b <- B.decode[3,4,2,2,2,1,3](q.left, q.right, a, x.mask)
+    let a <- B.decode[3,3,2,2,2,1,3](p.left, p.right, x.rows, x.mask)
+    let b <- B.decode[3,3,2,2,2,1,3](q.left, q.right, a, x.mask)
     return amax(amax(abs(y.rows - b)))
 
 define order_gap() : Real !{} =

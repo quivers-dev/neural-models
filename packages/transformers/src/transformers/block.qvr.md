@@ -6,7 +6,7 @@ One step of a decoder changes the hidden state at each position. The block first
 
 `attend` and `feed` compute the two branches' updates, and `decode` adds each update to its input, so the block is the sequential composite of two residual steps. The [models module](models.qvr.md) states the same block as a functor `Block` over `Model` functors for the two branches, for any dimensions, and its test checks it against `decode`; the [layers example](examples/layers.qvr.md) stacks it.
 
-An entirely masked query receives a zero attention update and still passes through the residual and position-wise computations. The computation is pure. It assumes positive extents and finite inputs to the score calculation, and it checks neither.
+An entirely masked query receives a zero attention update and still passes through the residual and position-wise computations. The computation is pure. Each computation that normalizes a row takes a predecessor `w` for its width $d=w+1$. The parameter records still take $d$ itself. For instance, a call to `decode` with `w = 3` takes records with width four. The remaining positive extents and finite scores are preconditions on the caller.
 
 ```qvr
 import attention.banks as A
@@ -21,14 +21,20 @@ export family FeedForward[d : Nat, f : Nat] : Type = {gain : Real[Fin d], up : R
 
 export family Block[d : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat] : Type = {left : Attention[d,k,v,h,g], right : FeedForward[d,f]}
 
-export define attend[n : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat](p : Attention[d,k,v,h,g], x : Real[Fin n, Fin d], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin d] !{} =
-    let z <- N.rms[n,d](x, p.gain)
-    A.grouped[n,n,d,d,k,v,d,h,g](z,z,p.query,p.key,p.value,p.out,p.assignment,mask)
+export define attend_normalized[n : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat](p : Attention[d,k,v,h,g], z : Real[Fin n, Fin d], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin d] !{} =
+    A.grouped(z,z,p.query,p.key,p.value,p.out,p.assignment,mask)
 
-export define feed[n : Nat, d : Nat, f : Nat](p : FeedForward[d,f], x : Real[Fin n, Fin d]) : Real[Fin n, Fin d] !{} =
-    let m <- N.rms[n,d](x, p.gain)
-    let u <- L.project[n,d,f](m, p.up)
-    L.project[n,f,d](relu(u), p.down)
+export define attend[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat](p : Attention[nat_add(w, 1),k,v,h,g], x : Real[Fin n, Fin nat_add(w, 1)], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
+    let z <- N.rms[n,w](x, p.gain)
+    attend_normalized(p, z, mask)
+
+export define feed_normalized[n : Nat, d : Nat, f : Nat](p : FeedForward[d,f], m : Real[Fin n, Fin d]) : Real[Fin n, Fin d] !{} =
+    let u <- L.project(m, p.up)
+    L.project(relu(u), p.down)
+
+export define feed[n : Nat, w : Nat, f : Nat](p : FeedForward[nat_add(w, 1),f], x : Real[Fin n, Fin nat_add(w, 1)]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
+    let m <- N.rms[n,w](x, p.gain)
+    feed_normalized(p, m)
 
 export define add[n : Nat, d : Nat](x : Real[Fin n, Fin d], update : Real[Fin n, Fin d]) : Real[Fin n, Fin d] !{} =
     return x + update
@@ -41,11 +47,11 @@ export define add[n : Nat, d : Nat](x : Real[Fin n, Fin d], update : Real[Fin n,
 # ("unsupported computation LetRec"), and a record argument or a record whose
 # fields are records ("expected a nonempty static tensor", "expected a record
 # of tensor parameters").
-export define decode[n : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](heads : Attention[d,k,v,h,g], ffn : FeedForward[d,f], x : Real[Fin n, Fin d], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin d] !{} =
-    let a <- attend[n,d,k,v,h,g](heads, x, mask)
-    let y <- add[n,d](x, a)
-    let u <- feed[n,d,f](ffn, y)
-    add[n,d](y, u)
+export define decode[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin n, Fin nat_add(w, 1)], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
+    let a <- attend[n,w,k,v,h,g](heads, x, mask)
+    let y <- add(x, a)
+    let u <- feed[n,w,f](ffn, y)
+    add(y, u)
 ```
 
 ## One token at a time
@@ -64,11 +70,11 @@ the same as in `decode`; the attention branch reads the projected queries and hi
 
 ```qvr
 # The residual steps are first-order for the reason given at `decode`.
-export define from_banks[n : Nat, s : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](ffn : FeedForward[d,f], out : Real[Fin h, Fin v, Fin d], assignment : Int[Fin h], x : Real[Fin n, Fin d], qs : Real[Fin h, Fin n, Fin k], ks : Real[Fin g, Fin s, Fin k], vs : Real[Fin g, Fin s, Fin v], mask : Bool[Fin n, Fin s]) : Real[Fin n, Fin d] !{} =
-    let a <- A.mix[n,s,k,v,d,h,g](qs,ks,vs,out,assignment,mask)
-    let y <- add[n,d](x, a)
-    let u <- feed[n,d,f](ffn, y)
-    add[n,d](y, u)
+export define from_banks[n : Nat, s : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](ffn : FeedForward[nat_add(w, 1),f], out : Real[Fin h, Fin v, Fin nat_add(w, 1)], assignment : Int[Fin h], x : Real[Fin n, Fin nat_add(w, 1)], qs : Real[Fin h, Fin n, Fin k], ks : Real[Fin g, Fin s, Fin k], vs : Real[Fin g, Fin s, Fin v], mask : Bool[Fin n, Fin s]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
+    let a <- A.mix(qs,ks,vs,out,assignment,mask)
+    let y <- add(x, a)
+    let u <- feed[n,w,f](ffn, y)
+    add(y, u)
 ```
 
 Start each stream and each depth with its own `C.empty_banks[n,g,k,v](revision)`,
@@ -84,16 +90,16 @@ With `evict=true`, each position can attend to at most the last $n$ arrivals,
 counting itself.
 
 ```qvr
-export define step[n : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[d,k,v,h,g], ffn : FeedForward[d,f], x : Real[Fin 1, Fin d], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin d]} !{} =
-    let z <- N.rms[1,d](x,heads.gain)
+export define step[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin 1, Fin nat_add(w, 1)], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin nat_add(w, 1)]} !{} =
+    let z <- N.rms[1,w](x,heads.gain)
     let result <- C.append_banks[n,g,k,v](state,revision,matmul(z,heads.key),matmul(z,heads.value),position,segment,active,evict)
     if result.accepted then
         let updated = result.state
         let mask <- M.visibility[1,n]([active],updated.valid,[segment],updated.segments,[position],updated.positions,true)
-        let y <- from_banks[1,n,d,k,v,h,g,f](ffn,heads.out,heads.assignment,x,matmul(z,heads.query),updated.keys,updated.values,mask)
+        let y <- from_banks[1,n,w,k,v,h,g,f](ffn,heads.out,heads.assignment,x,matmul(z,heads.query),updated.keys,updated.values,mask)
         return result ++ {output=y}
     else
-        let zeros = for i : Fin 1, j : Fin d. 0.0
+        let zeros = for i : Fin 1, j : Fin nat_add(w, 1). 0.0
         return result ++ {output=zeros}
 ```
 
@@ -106,12 +112,12 @@ come from an accepted step as well as from a refusal.
 `checked_step` is `step` with the ordering precondition checked: it refuses an active token whose position is at or before a valid stored position of its segment, as `append` does, and otherwise returns what `step` returns. `Program.compile_tensor` refuses the check (the reduction in `C.ordered_banks`), so a host that compiles `step` calls `C.ordered_banks` on the reference machine before each compiled call.
 
 ```qvr
-export define checked_step[n : Nat, d : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[d,k,v,h,g], ffn : FeedForward[d,f], x : Real[Fin 1, Fin d], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin d]} !{} =
+export define checked_step[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin 1, Fin nat_add(w, 1)], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin nat_add(w, 1)]} !{} =
     let ordered <- C.ordered_banks[n,g,k,v](state,position,segment,active)
     if ordered then
-        step[n,d,k,v,h,g,f](state,revision,heads,ffn,x,position,segment,active,evict)
+        step[n,w,k,v,h,g,f](state,revision,heads,ffn,x,position,segment,active,evict)
     else
-        let zeros = for i : Fin 1, j : Fin d. 0.0
+        let zeros = for i : Fin 1, j : Fin nat_add(w, 1). 0.0
         return {state=state, accepted=false, output=zeros}
 ```
 

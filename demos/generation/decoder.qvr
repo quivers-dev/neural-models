@@ -35,7 +35,7 @@ define gqa(x : Stream, mask : Mask, w : Block) : Stream !{} =
     let assignment = [0,0,1,1]
     let heads : B.Attention[32,8,8,4,2] = {gain=w.a, query=w.q, key=w.key, value=w.val, out=w.out, assignment=assignment}
     let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
-    B.decode[48,32,8,8,4,2,64](heads,ffn,x,mask)
+    B.decode[48,31,8,8,4,2,64](heads,ffn,x,mask)
 
 instance shared : R.Reader[Block]
 
@@ -54,7 +54,7 @@ export define requests(x : Stream, mask : Mask, w : Block, passes : Int) : Int !
         Data.fold_left[Mask,Stream](step,x,masks)
 
 define readout(hidden : Stream, graph : Graph, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
-    let z <- Norm.rms[48,32](hidden,gain)
+    let z <- Norm.rms[48,31](hidden,gain)
     let words <- LM.readout[48,32,512](z,word)
     let query <- Linear.project[48,32,32](z,pointer)
     let slots = matmul(query,transpose(graph))
@@ -63,7 +63,7 @@ define readout(hidden : Stream, graph : Graph, gain : Gain, word : Projection, p
 export define forward(ids : Tokens, passes : Int, token : Real[Fin 512, Fin 32], position : Stream, w : Block, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
     let embedded <- LM.embed[48,32,512](ids,token)
     let x = embedded + position
-    let graph = for i : Fin 9. x[i]
+    let graph = for i : Fin 9. x[int(i)]
     let mask <- visibility(ids)
     let hidden <- loop(x,mask,w,passes)
     readout(hidden,graph,gain,word,pointer)

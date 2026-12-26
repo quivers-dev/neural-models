@@ -136,9 +136,9 @@ def test_reversible_training_step(decoder):
 
 def test_geometry():
     assert CPU.torch_device.type == "cpu"
-    assert "B.decode[48,32,8,8,4,2,64]" in source(PREVIEW)
+    assert "B.decode[48,31,8,8,4,2,64]" in source(PREVIEW)
     larger = source(GPU)
-    assert "B.decode[96,192,32,32,6,2,512]" in larger
+    assert "B.decode[96,191,32,32,6,2,512]" in larger
     assert "let assignment = [0,0,0,1,1,1]" in larger
     assert "LM.readout[96,192,4096]" in larger
     assert "A.weights[1,4105]" in larger

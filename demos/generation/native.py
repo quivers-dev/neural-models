@@ -100,6 +100,7 @@ def source(config, filename="decoder.qvr"):
     # extents and explicit static argument lists once, leaving token IDs,
     # loop counts and term-level integers untouched.
     extent = {str(old): str(sizes[key]) for key, old in PREVIEW.items()}
+    extent["31"] = str(sizes["d"] - 1)  # Nonempty normalized width.
     extent["521"] = str(sizes["v"] + sizes["slots"])
 
     def specialize(match):

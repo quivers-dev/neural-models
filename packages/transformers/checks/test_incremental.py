@@ -32,19 +32,19 @@ define start(revision : Int) : History !{} =
 define advance(state : History, revision : Int, x : Row, q : Q, key : K, val : V, out : O, assignment : Int[Fin 4], position : Int, segment : Int, active : Bool, evict : Bool, a : G, b : G, up : U, down : D) : {state : History, accepted : Bool, output : Row} !{} =
     let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = key, value = val, out = out, assignment = assignment}
     let ffn : B.FeedForward[8,11] = {gain = b, up = up, down = down}
-    B.step[3,8,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
+    B.step[3,7,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
 
 define checked(state : History, revision : Int, x : Row, q : Q, key : K, val : V, out : O, assignment : Int[Fin 4], position : Int, segment : Int, active : Bool, evict : Bool, a : G, b : G, up : U, down : D) : {state : History, accepted : Bool, output : Row} !{} =
     let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = key, value = val, out = out, assignment = assignment}
     let ffn : B.FeedForward[8,11] = {gain = b, up = up, down = down}
-    B.checked_step[3,8,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
+    B.checked_step[3,7,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
 
 define ordered(state : History, position : Int, segment : Int, active : Bool) : Bool !{} =
     C.ordered_banks[3,2,2,3](state,position,segment,active)
 
 define read(x : Row, qs : Real[Fin 4, Fin 1, Fin 2], ks : Real[Fin 2, Fin 3, Fin 2], vs : Real[Fin 2, Fin 3, Fin 3], out : O, assignment : Int[Fin 4], mask : Bool[Fin 1, Fin 3], b : G, up : U, down : D) : Row !{} =
     let feed : B.FeedForward[8,11] = {gain = b, up = up, down = down}
-    B.from_banks[1,3,8,2,3,4,2,11](feed,out,assignment,x,qs,ks,vs,mask)
+    B.from_banks[1,3,7,2,3,4,2,11](feed,out,assignment,x,qs,ks,vs,mask)
 """
 
 

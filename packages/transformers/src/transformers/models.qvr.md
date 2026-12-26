@@ -1,12 +1,13 @@
 # Decoder layers as models
 
-A client composes a decoder from parameterized models: residual steps over the attention and position-wise branches, a block of the two steps in sequence, a stack of blocks and a readout. This module states each piece once, for any dimensions. The signature `Shape` names the dimensions as finite types: the rows of the stream, its width, the query and value widths, the heads and banks of the attention branch, the hidden width of the position-wise branch and the vocabulary. Each functor below takes a `Shape` and returns a `Model` of the [parameterizations package](../../../parameterizations/src/parameterizations/models.qvr.md), whose parameters are the records of the [block module](block.qvr.md) at those dimensions and whose computation calls that module's operations, with the dimension arguments inferred from the parameter types.
+A client composes a decoder from parameterized models: residual steps over the attention and position-wise branches, a block of the two steps in sequence, a stack of blocks and a readout. This module states each piece once, for any dimensions. The signature `Shape` names the dimensions as finite types: the rows of the stream, its width, the query and value widths, the heads and banks of the attention branch, the hidden width of the position-wise branch and the vocabulary. To normalize a row, we also need a choice of normalization at that width. `Normalized` extends `Shape` with this operation. Thus a client can choose the normalization once for both branches. In the instances below, QVR checks the positive width when we specialize `Norm.rms`. Each branch returns a `Model` of the [parameterizations package](../../../parameterizations/src/parameterizations/models.qvr.md), whose parameters are the records of the [block module](block.qvr.md) at those dimensions and whose computation calls that module's operations, with the dimension arguments inferred from the parameter types.
 
 The residual stream carries the hidden rows together with the visibility matrix, which every layer reads and none changes. `Add` combines a stream with an update by adding the update's rows and keeping the stream's mask, and it satisfies the right-unit law of [`Combine`](../../../neural/src/neural/residual.qvr.md). `Block(A, F, G)` applies the residual step of `F` and then that of `G`, combining by `A`, which is `Sequential(Residual(A, F), Residual(A, G))` written in one body: a functor body cannot yet apply `Residual`, whose parameter signature carries a law, so the two steps are written first-order.
 
 ```qvr
 import neural.residual as R
 import parameterizations.models as M
+import neural.normalization as Norm
 import transformers.block as B
 import transformers.decoder as Out
 
@@ -21,6 +22,10 @@ export signature Shape
     family Hidden : FinSet
     family Vocabulary : FinSet
 
+export signature Normalized
+    include Shape
+    define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{}
+
 #! A residual stream: hidden rows and the visibility matrix that every layer reads.
 export module Add(S : Shape)
     export family T : Type = {rows : Real[S.Rows, S.Width], mask : Bool[S.Rows, S.Rows]}
@@ -32,21 +37,23 @@ export module Add(S : Shape)
         return {rows = x.rows + update.rows, mask = x.mask}
 
 #! The attention branch: grouped heads over the stream's visible rows.
-export module Attention(S : Shape)
+export module Attention(S : Normalized)
     export family P : Type = {gain : Real[S.Width], query : Real[S.Heads, S.Width, S.Key], key : Real[S.Banks, S.Width, S.Key], value : Real[S.Banks, S.Width, S.Value], out : Real[S.Heads, S.Value, S.Width], assignment : Int[S.Heads]}
     export family Input : Type = {rows : Real[S.Rows, S.Width], mask : Bool[S.Rows, S.Rows]}
     export family Output : Type = Input
     export define apply(p : P, x : Input) : Output !{} =
-        let a <- B.attend(p, x.rows, x.mask)
+        let z <- S.normalize(x.rows, p.gain)
+        let a <- B.attend_normalized(p, z, x.mask)
         return {rows = a, mask = x.mask}
 
 #! The position-wise branch.
-export module PositionWise(S : Shape)
+export module PositionWise(S : Normalized)
     export family P : Type = {gain : Real[S.Width], up : Real[S.Width, S.Hidden], down : Real[S.Hidden, S.Width]}
     export family Input : Type = {rows : Real[S.Rows, S.Width], mask : Bool[S.Rows, S.Rows]}
     export family Output : Type = Input
     export define apply(p : P, x : Input) : Output !{} =
-        let u <- B.feed(p, x.rows)
+        let z <- S.normalize(x.rows, p.gain)
+        let u <- B.feed_normalized(p, z)
         return {rows = u, mask = x.mask}
 
 #! Vocabulary scores of the stream's rows.
@@ -72,7 +79,7 @@ export module Block(A : R.Combine, F : M.Model with family Input = A.T with fami
 The tests fix three rows of width four, two heads sharing one bank of width two, a hidden width of three and five vocabulary scores. At parameters given by formulas in the indices, so that no two heads or projections coincide, the block of the two branches equals `decode`, and it equals `Sequential` of the two `Residual` steps for the same parameters; the readout equals `readout` of the stream's rows.
 
 ```qvr
-module Small : Shape
+module Small : Normalized
     export family Rows : Type = Fin 3
     export family Width : Type = Fin 4
     export family Key : Type = Fin 2
@@ -81,6 +88,8 @@ module Small : Shape
     export family Banks : Type = Fin 1
     export family Hidden : Type = Fin 3
     export family Vocabulary : Type = Fin 5
+    export define normalize(x : Real[Rows, Width], gain : Real[Width]) : Real[Rows, Width] !{} =
+        Norm.rms(x, gain)
 
 module Stream = Add(Small)
 module Heads = Attention(Small)
@@ -113,7 +122,7 @@ define decode_gap() : Real !{} =
     let b <- feed()
     let s <- stream()
     let y <- Layer.apply({left = a, right = b}, s)
-    let z <- B.decode[3,4,2,2,2,1,3](a, b, s.rows, s.mask)
+    let z <- B.decode[3,3,2,2,2,1,3](a, b, s.rows, s.mask)
     return amax(amax(abs(y.rows - z)))
 
 define composed_gap() : Real !{} =

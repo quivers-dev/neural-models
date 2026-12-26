@@ -28,7 +28,7 @@ define step(x : States, u : Unit) : States !{weights} =
     let down = [for i : Fin 16. 0.0]
     let heads : B.Attention[16,8,8,1,1] = {gain=gain, query=p.query, key=p.key, value=p.value, out=p.out, assignment=[0]}
     let ffn : B.FeedForward[16,1] = {gain=gain, up=up, down=down}
-    B.decode[16,16,8,8,1,1,1](heads, ffn, x, p.mask)
+    B.decode[16,15,8,8,1,1,1](heads, ffn, x, p.mask)
 
 export define follow(x : States, q : Bank, k : Bank, v : Bank, o : Real[Fin 1, Fin 8, Fin 16], mask : Bool[Fin 16, Fin 16], passes : Int) : States !{} =
     let p : Parameters = {query=q, key=k, value=v, out=o, mask=mask}
@@ -38,7 +38,7 @@ export define follow(x : States, q : Bank, k : Bank, v : Bank, o : Real[Fin 1, F
 
 export define inspect(x : States, q : Bank, k : Bank, mask : Bool[Fin 16, Fin 16]) : States !{} =
     let gain = for i : Fin 16. 1.0
-    let z <- N.rms[16,16](x, gain)
+    let z <- N.rms[16,15](x, gain)
     let queries = matmul(z, q[0])
     let keys = matmul(z, k[0])
     A.weights[16,16](matmul(queries, transpose(keys)) / sqrt(8.0), mask)

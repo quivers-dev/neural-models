@@ -49,8 +49,9 @@ class TestPreview(unittest.TestCase):
                     # CPU kernels can sum float32 token losses in different
                     # orders. Keep counts and all six accuracies exact.
                     if metric == "nll":
+                        eps = torch.finfo(torch.float32).eps
                         self.assertAlmostEqual(
-                            actual[metric], value, delta=torch.finfo(torch.float32).eps
+                            actual[metric], value, delta=min(eps, 2 * eps * abs(value))
                         )
                     else:
                         self.assertEqual(actual[metric], value)

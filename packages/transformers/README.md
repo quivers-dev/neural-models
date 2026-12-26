@@ -4,12 +4,7 @@ A decoder can give each layer its own parameters, share only its attention banks
 
 ## Getting started
 
-Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. It requires Python 3.14 and Quivers 0.98.0 and is available from the workspace checkout, with no registry release. To use this checkout from a sibling workspace member, add the local dependency below to its manifest.
-
-```toml
-[dependencies]
-transformers = { path = "../transformers" }
-```
+Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. Use Python 3.14 and Quivers 0.98.0. Before the first publication, run `qvr ci source --member transformers` from the [workspace root](../../README.md#development) to check this package against its dependencies.
 
 Import `transformers.depth as T` to run a computation at fixed or adaptive depth. The [schedule example](src/transformers/examples/schedules.qvr.md) includes a complete transition and expected results.
 
@@ -26,7 +21,7 @@ The table below gives the contract of each public module.
 | [transformers.models](src/transformers/models.qvr.md) | State the residual steps, the block and the readout as `Model` functors over a signature `Shape` of dimensions. |
 | [transformers.typing](src/transformers/typing.qvr.md) | Write decoder schedules as terms and give each schedule's input and output shapes. |
 
-The caller provides a valid head-to-bank assignment, a mask and positive static dimensions for the decoder, and an autoregressive client must mask future positions. The block is pure, and the schedules have exactly the effects of the transition they are given. The incremental `step` refuses a stale revision or a full history by returning `accepted=false` with a zero output. `checked_step` also refuses an active token whose position does not exceed a stored position of its segment; a host that compiles `step` runs that check, `attention.cache.ordered_banks`, on the reference machine first. The package makes no tokenizer or stop-symbol choice. The adaptive predicate is discrete, so a caller training a model around it chooses an objective appropriate for the decisions.
+The normalized operations take `w` for a feature width of `w + 1`. A module matching `Normalized` chooses its normalization at that width. The caller provides a valid head-to-bank assignment, a mask and positive static dimensions for the decoder, and an autoregressive client must mask future positions. The block is pure, and the schedules have exactly the effects of the transition they are given. The incremental `step` refuses a stale revision or a full history by returning `accepted=false` with a zero output. `checked_step` also refuses an active token whose position does not exceed a stored position of its segment; a host that compiles `step` runs that check, `attention.cache.ordered_banks`, on the reference machine first. The package makes no tokenizer or stop-symbol choice. The adaptive predicate is discrete, so a caller training a model around it chooses an objective appropriate for the decisions.
 
 ## Examples
 
@@ -38,7 +33,7 @@ The caller provides a valid head-to-bank assignment, a mask and positive static 
 
 ## Checks
 
-From this package directory, run `qvr lock` on a fresh checkout, then `qvr build --offline` and `qvr test --no-cache src`. Run `python -m pytest -q checks` for float64 comparisons of block outputs and gradients with PyTorch at absolute and relative tolerances of $10^{-9}$, over a complete sequence and over incremental streams with and without eviction. A further check compares a stack of two blocks composed from `Model` instances with PyTorch, including gradients. The ownership test counts only the attention matrices of the two layers: independent, shared-bank and fully tied schedules (`Stack` of two records, `Stack` with shared banks, and `Twice` or `Stack` of two copies) have 480, 400 and 240 scalar coordinates, respectively. The gradient comparison uses the same sharing pattern on both sides.
+From the workspace root, run `qvr ci source --member transformers`. Run `python -m pytest -q checks` for float64 comparisons of block outputs and gradients with PyTorch at absolute and relative tolerances of $10^{-9}$, over a complete sequence and over incremental streams with and without eviction. A further check compares a stack of two blocks composed from `Model` instances with PyTorch, including gradients. The ownership test counts only the attention matrices of the two layers: independent, shared-bank and fully tied schedules (`Stack` of two records, `Stack` with shared banks, and `Twice` or `Stack` of two copies) have 480, 400 and 240 scalar coordinates, respectively. The gradient comparison uses the same sharing pattern on both sides.
 
 ## Versions
 

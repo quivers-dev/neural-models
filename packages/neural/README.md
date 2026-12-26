@@ -4,12 +4,7 @@ A model over sequences of feature vectors is assembled from operations whose ten
 
 ## Getting started
 
-This library applies when a model needs a projection, a feature normalization, or a residual update whose tensor dimensions are checked statically. It requires Python 3.14 and Quivers 0.98.0 and is available from the workspace checkout, with no registry release. To depend on the local copy from another workspace member, add the following to its manifest.
-
-```toml
-[dependencies]
-neural = { path = "../neural" }
-```
+This library applies when a model needs a projection, a feature normalization, or a residual update whose tensor dimensions are checked statically. Use Python 3.14 and Quivers 0.98.0. Before the first publication, run `qvr ci source --member neural` from the [workspace root](../../README.md#development) to check this package against its dependencies.
 
 Use `import neural.linear as L` in a literate module. The [factor example](src/neural/examples/factor.qvr.md) contains a complete call.
 
@@ -26,7 +21,7 @@ The table below gives the contract of each public module.
 
 Every operation takes its parameters as values, and the model that uses an operation determines how they are obtained. The tensor operations are pure, and the type checker rejects a call whose static input and output dimensions disagree. The generic residual interfaces admit distinct carrier types and impose no tensor layout.
 
-A client's combining operation supplies a zero update, and each module that matches the `Combine` signature is checked against the law `right_unit`, `combine(x, zero) = x`, when it loads. Any further law of the combining operation is the client's to establish.
+A client's combining operation provides a zero update, and each module that matches the `Combine` signature is checked against the law `right_unit`, `combine(x, zero()) = x`, when it loads. Any further law of the combining operation is the client's to establish.
 
 ## Examples
 
@@ -34,7 +29,7 @@ A client's combining operation supplies a zero update, and each module that matc
 
 ## Checks
 
-From this package directory, run `qvr lock` on a fresh checkout, then `qvr build --offline` and `qvr test --no-cache src`. The native tests check the factor example and the two residual combinations exactly, and loading the residual module checks both combinations against `right_unit`.
+From the workspace root, run `qvr ci source --member neural`. The native tests check the factor example and the two residual combinations exactly, and loading the residual module checks both combinations against `right_unit`.
 
 Run `python -m pytest -q checks` for the host checks, which use CPU tensors and require torch and pytest. They compare outputs and gradients with PyTorch in float64 at absolute and relative tolerances of $10^{-9}$, and they compare the two residual forms with each other. They also compile a `Residual` instance, and a sequence of two, and compare each with the same entry run without compilation and with PyTorch. A further check records the shape of every tensor that `factored` produces and finds no $d$ by $k$ product among them, and the last confirms that a mismatched contracted dimension is rejected.
 

@@ -13,8 +13,8 @@ Quivers dependency, and the host checks also use pytest. The language model
 client uses the additional dependency described under [Examples](#examples).
 
 ```sh
-python -m pip install 'quivers>=0.98' pytest
-(cd examples/attention_client && qvr lock && qvr build --offline && qvr test --no-cache src)
+python -m pip install 'quivers[layers]==0.98.0' pytest
+qvr ci source --member attention_client
 ```
 
 The [client](examples/attention_client/src/attention_client.qvr.md) checks that
@@ -59,21 +59,14 @@ The [language model client](examples/lm_client/src/lm_client.qvr.md) asks
 what probability a causal decoder assigns to a string once stopping is
 included. It connects a decoder from `transformers` and `neural_lm` to
 `lm.autoregressive` and tests one update and a
-checkpoint round trip. This client alone needs the separate
-[lm 0.3.0 source](https://github.com/quivers-dev/lm/tree/90ee22c50db784ff2d669027fd835033df6b5019)
-in `../../lm` relative to the workspace root, so that the directory layout is
-`<collection>/lm` and `<collection>/workspaces/neural-models`.
-For a fresh installation, run the following from the workspace root
-if the sibling is absent.
+checkpoint round trip. The [release configuration](.github/qvr-ci.toml)
+pins the separate [lm 0.3.0 source](https://github.com/quivers-dev/lm/tree/90ee22c50db784ff2d669027fd835033df6b5019).
+Install its Python interface to run this client or the full set of checks.
 
 ```sh
-git clone https://github.com/quivers-dev/lm.git ../../lm
-git -C ../../lm checkout --detach 90ee22c50db784ff2d669027fd835033df6b5019
+python -m pip install --no-deps 'qvr-lm @ git+https://github.com/quivers-dev/lm.git@90ee22c50db784ff2d669027fd835033df6b5019'
+qvr ci source --member lm_client
 ```
-
-Use `python -m pip install ../../lm` to make the Python distribution
-interface available to the host checks. No pretrained weights or
-checkpoint provider are needed.
 
 The [solver](examples/solver/src/solver.qvr.md) computes both the likelihood
 of one solution and the likelihood of its answer, so that a learner can
@@ -112,38 +105,46 @@ serve `demos/generation/` over static HTTP.
 
 Each library in `packages/` has a public root and topic modules under `src/`,
 and its private examples are literate modules. Each application in `examples/` has
-its own manifest and uses a relative path to the library it consumes, which
-keeps client code outside the library's private namespace. The production
+its own manifest and names the publisher of each dependency. For a source check,
+`qvr ci source` links the members to one another in a temporary copy of the
+workspace. It fetches `lm` at the pinned commit and writes a fresh lock for each client. The production
 build uses QVR alone. The [score example](packages/parameterizations/src/parameterizations/examples/context.qvr.md)
 shows how to project a closed reader row with a typed catalogue.
 When the original definition takes explicit parameters, the
 [binder example](packages/parameterizations/src/parameterizations/examples/binders.qvr.md)
 generates both calling conventions directly from the definition.
 
-Run the following commands from this directory. To check just one project,
-run the commands in parentheses from the root with `project=packages/parameterizations`
-or `project=examples/attention_client` set in the shell. The repository check
-validates the layout, documentation headings, manifest inventories and links.
+From the workspace root, first check the documentation, manifests and
+links. Then check the six packages and their five clients. Use
+`qvr ci source --member transformers`, for instance, to check a single member.
 
 ```sh
-set -e
 python -m pytest -q checks
-for project in packages/* examples/*; do
-    (
-        cd "$project"
-        qvr lock
-        qvr build --offline
-        qvr test --no-cache src
-        if [ -d checks ]; then python -m pytest -q checks; fi
-    )
-done
+qvr ci layout
+qvr ci source
 ```
 
-The [package checks](packages/parameterizations/README.md#checks) also describe
-a manual CPU benchmark. Timings depend on the executor and machine, and the source
-workflow runs correctness checks only.
+The [mutation checks](checks/mutations.json) change one operation at a
+time in an isolated copy. For instance, `python checks/mutations.py attention`
+tests whether the suite detects a change from a causal mask to a strictly
+causal one. The [workflow](.github/workflows/check.yml) also exercises
+both the static and the QVR-backed pages for each demo in Chrome.
 
-To compare public entry costs with direct PyTorch on CPU, use the [decoder benchmark](benchmarks/decoder.py) with a Quivers checkout of the `v0.93.0` tag.
+To use the demos or run benchmarks before publication, stage the clients
+outside the checkout. The original manifests and locks remain unchanged.
+
+```sh
+stage=$(mktemp -d)
+python .github/stage.py --stage "$stage" generation solver
+export QVR_LM_SOURCE="$stage/pins/0"
+cd "$stage/source"
+```
+
+Run `python demos/generation/serve.py` or `python demos/solver/serve.py`
+and open the loopback URL it prints. Both pages also run from an ordinary
+static file server. Remove the staging directory when you finish.
+
+To compare public entry costs with direct PyTorch on CPU, use the [decoder benchmark](benchmarks/decoder.py) with a Quivers checkout of the `v0.98.0` tag.
 
 ```sh
 python benchmarks/decoder.py --quivers-checkout /path/to/quivers --smoke
@@ -156,8 +157,7 @@ to isolate the pre-normalized decoder. The default executor calls
 replay path, checks changed inputs before timing and skips cases that
 cannot be recorded. `--executor physical` requests inference-only replay
 below automatic differentiation and thus measures only forward calls. Omit `--smoke` for
-the full sampling procedure. The default reference evaluator exceeds the
-5% overhead goal, and a short diagnostic cannot certify performance.
+the full sampling procedure. A short diagnostic cannot certify performance.
 
 The release provides `Program.compile_tensor`. Set `CORE` to the same checkout. To compile each entry once and time repeated calls with fresh inputs, run both commands from this workspace.
 
@@ -171,12 +171,11 @@ The first command reports preparation time separately, and its `backward`
 measurement includes the forward call. The second times vector-Jacobian
 products on retained graphs with changing cotangents. The harness labels
 these `*_backward_only [forward]` because the timed callable computes the
-derivative itself. On one arm64 CPU, the upper ends of all six 99.9%
-intervals fell below 1.05 for 16 positions and 64 features in float64.
-These timings illustrate one machine. Rerun on the intended hardware before
-relying on them.
+derivative itself.
 
-The [scale and training benchmark](benchmarks/matrix.py) and the [generation benchmark](benchmarks/generation.py) require the local compiler changes on `perf/neural-model-execution`, which the release does not contain, and the same `lm` checkout as the string client. Set `CORE` to that worktree. This
+The [scale and training benchmark](benchmarks/matrix.py) and the
+[generation benchmark](benchmarks/generation.py) use the same Quivers
+checkout and staged clients. The first
 benchmark checks a batch of two sequences with a common causal mask
 and compares a projected history with a complete incremental step
 in separate cases. The latter includes projection, a write to an
@@ -203,11 +202,13 @@ optimizer and the ordinary evaluator's trace.
 
 ## Releases
 
-This is an unpublished source workspace. Each library has its own version,
-and the versioning unit is the library. Resolve path dependencies afresh and
-keep the local locks out of version control.
-Before publishing, verify the minimum runtime, configure the actual
-publisher and run the QVR layout, source and external consumer checks.
+The six packages are awaiting their first release. Their manifests name
+versions and publishers. The five clients and the pinned `lm` dependency
+are outside this publication. The workflow checks the main commit and
+the dependency versions with `qvr ci plan` when a stable release is
+published. After approval in the `package-index` environment, `qvr ci publish`
+uses that plan and `qvr ci verify` checks the public records.
+
 Record coordinated changes in the [workspace changelog](CHANGELOG.md)
 and each affected interface and migration in its package changelog.
 

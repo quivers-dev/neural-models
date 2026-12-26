@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Check agreement under a generic reader, the order of two projected fields and the reduct of a finite stack model.
 - Compose maps and change the parameter space of a model through module functors, and stack a model over a list of parameters.
 - Interpret typed parameter requests while retaining unrelated effects.
 - Project a closed row to a record using a typed catalogue in a QVR meta computation.

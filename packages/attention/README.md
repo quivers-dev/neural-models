@@ -4,7 +4,9 @@ This package builds an attention head from projected queries, keys, values and a
 
 ## Getting started
 
-Use this library when a model needs masked scaled dot-product attention whose dimensions are checked statically, with or without key and value projections shared across heads. In a source checkout with Quivers 0.98.0, add this member to the client's dependencies and run `qvr lock`. The package has no registry release. From a client in the workspace's examples directory, use `attention = { path = "../../packages/attention" }` in the manifest's `[dependencies]` table. Import `attention as A` and call `A.context[n,s,k,v](queries, keys, values, visible)` for a query length of `n`, source length of `s`, key width of `k` and value width of `v`.
+Use this library when a model needs masked scaled dot-product attention whose dimensions are checked statically, with or without key and value projections shared across heads. Use Python 3.14 and Quivers 0.98.0. Before the first publication, run `qvr ci source --member attention` from the [workspace root](../../README.md#development) to check this package against its dependencies.
+
+Import `attention as A` and call `A.context[n,s,k,v](queries, keys, values, visible)` for a query length of `n`, source length of `s`, key width of `k` and value width of `v`.
 
 See the [checked visibility example](src/attention/examples/visibility.qvr.md) for a complete call.
 
@@ -31,7 +33,7 @@ The [history example](src/attention/examples/history.qvr.md) extends one prefix 
 
 ## Checks
 
-Run `qvr lock`, `qvr build --offline` and `qvr test --no-cache src` from this directory. The native tests compare the two examples with their stated values at an absolute tolerance of $10^{-12}$ in float64. Run `python -m pytest -q checks` to compare incremental outputs and their derivatives with a full causal pass at nonzero offsets. The workspace README describes numerical comparisons in the external client.
+From the workspace root, run `qvr ci source --member attention`. The native tests compare the two examples with their stated values at an absolute tolerance of $10^{-12}$ in float64. Run `python -m pytest -q checks` to compare incremental outputs and their derivatives with a full causal pass at nonzero offsets. The workspace README describes numerical comparisons in the external client.
 
 ## Versions
 

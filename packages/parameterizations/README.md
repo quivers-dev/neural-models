@@ -22,7 +22,7 @@ import parameterizations.models as N
 
 ## Interface
 
-The table below lists, for each public module, what a client supplies and what the type checker or the meta phase checks about it.
+The table below lists, for each public module, what a client provides and what the type checker or the meta phase checks about it.
 
 | Module | What a client chooses | What the interface checks |
 |---|---|---|
@@ -61,11 +61,11 @@ The native tests exercise the examples, composition order, and reader scope. The
 
 The host checks require pytest. They check that incompatible functor applications and a missing residual effect are rejected. The binder checks cover reserved and duplicate names, a generated read name that collides with a binder or a reserved name, unsupported headers, a mismatched reader type, and the empty parameter record, and they check that the reader entry requests its weights in the order that the header declares them. A further check confirms that every obligation of the view from tied depth to a stack is established when a client imports the models module. A tensor client compares staged and composed maps with PyTorch on values and derivatives, including the two contributions to a shared coordinate, with relative and absolute tolerances of $10^{-10}$ in double precision.
 
-To time a rank-64 factorization on CPU, run `python benchmarks/reindex.py --quivers-checkout /path/to/quivers` against the [matching Quivers revision](https://github.com/quivers-dev/quivers/tree/5779580e843978c196310c2edd26d91f0152b86e). The default times a warm graph recorded by the internal guarded trace cache of the pinned Quivers runtime. The benchmark requests this replay explicitly, and an ordinary call to `Program.run` does not acquire that cache through the library.
+To time a rank-64 factorization on CPU, run `python benchmarks/reindex.py --quivers-checkout /path/to/quivers` against the [matching Quivers revision](https://github.com/quivers-dev/quivers/tree/1aab9f23152a5b13ec6aa76299403489146c8559). The default times a warm graph recorded by the internal guarded trace cache of the pinned Quivers runtime. The benchmark requests this replay explicitly, and an ordinary call to `Program.run` does not acquire that cache through the library.
 
 Compare `--executor validated` for the checked evaluator without replay and `--executor entry` for the public entry point. Use `--compare-explicit` to include a direct QVR implementation and `--smoke` for a short diagnostic. A miss is a parity failure, that is, a run in which QVR is measured slower than the reference beyond measurement noise. This manual driver reports timings even on a miss, since the recorder prints both intervals before it raises. Only a full paired run whose upper confidence bound is at most 1.05 in both forward and gradient modes supports the performance target for that case.
 
-To compare a compiled QVR functor to the same PyTorch expression, use `--executor compiled` with `PYTHONPATH="$CORE/src"` and `--quivers-checkout "$CORE"` pointing to a checkout of the `v0.93.0` tag, which provides the required `Program.compile_tensor`. Both factor matrices pass through the record that the functor expects, and the compiler resolves the field selections before timing begins. Add `--backward-only` to time gradients of the three inputs on retained graphs with a varying cotangent. The usual backward timing includes the forward call.
+To compare a compiled QVR functor to the same PyTorch expression, use `--executor compiled` with `PYTHONPATH="$CORE/src"` and `--quivers-checkout "$CORE"` pointing to a checkout of the `v0.98.0` tag, which provides the required `Program.compile_tensor`. Both factor matrices pass through the record that the functor expects, and the compiler resolves the field selections before timing begins. Add `--backward-only` to time gradients of the three inputs on retained graphs with a varying cotangent. The usual backward timing includes the forward call.
 
 ## Versions
 

@@ -6,6 +6,8 @@ All notable changes to this workspace are recorded here. The format follows [Kee
 
 ### Added
 
+- A staged release plan for six packages, fresh checks of the five external clients and hosted comparisons against PyTorch.
+- A continuation likelihood in the generation client and an exact marginal over three decoder schedules in the tour.
 - [parameterizations](packages/parameterizations/CHANGELOG.md#010---unreleased), with a two-head client that compares three choices of trainable coordinates.
 - [neural](packages/neural/CHANGELOG.md#010---unreleased) and [attention](packages/attention/CHANGELOG.md#010---unreleased), with a cross-attention client that varies which heads share keys and values.
 - [transformers](packages/transformers/CHANGELOG.md#010---unreleased), with a decoder and several depth schedules.

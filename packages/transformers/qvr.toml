@@ -8,6 +8,6 @@ modules = ["transformers", "transformers.block", "transformers.depth", "transfor
 examples = ["schedules", "incremental", "layers"]
 
 [dependencies]
-attention = {path = "../attention"}
-neural = {path = "../neural"}
-parameterizations = {path = "../parameterizations"}
+attention = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/attention" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }

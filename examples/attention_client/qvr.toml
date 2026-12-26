@@ -7,6 +7,6 @@ source = "src"
 modules = ["attention_client", "attention_client.views"]
 
 [dependencies]
-attention = { path = "../../packages/attention" }
-neural = { path = "../../packages/neural" }
-parameterizations = { path = "../../packages/parameterizations" }
+attention = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/attention" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }

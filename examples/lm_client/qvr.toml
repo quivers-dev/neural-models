@@ -7,8 +7,8 @@ source = "src"
 modules = ["lm_client"]
 
 [dependencies]
-neural_lm = { path = "../../packages/neural_lm" }
-transformers = { path = "../../packages/transformers" }
-neural = { path = "../../packages/neural" }
-parameterizations = { path = "../../packages/parameterizations" }
-lm = { path = "../../../../lm" }
+neural_lm = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural_lm" }
+transformers = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/transformers" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }
+lm = { version = "0.3.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/lm" }

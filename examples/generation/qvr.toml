@@ -7,8 +7,8 @@ source = "src"
 modules = ["generation"]
 
 [dependencies]
-reasoning = { path = "../../packages/reasoning" }
-neural = { path = "../../packages/neural" }
-transformers = { path = "../../packages/transformers" }
-attention = { path = "../../packages/attention" }
-parameterizations = { path = "../../packages/parameterizations" }
+reasoning = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/reasoning" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+transformers = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/transformers" }
+attention = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/attention" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }

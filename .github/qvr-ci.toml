@@ -1,0 +1,27 @@
+[release]
+repository = "quivers-dev/neural-models"
+branch = "main"
+publisher = "did:plc:f5ikyd5ukm7tugfwrqb5mbpq"
+index = "did:plc:f5ikyd5ukm7tugfwrqb5mbpq"
+version = "0.1.0"
+workspace = "neural_models"
+exact_members = true
+display_name = "Neural Models"
+description = "QVR libraries for parameterized models, neural transformations, attention, transformer decoders, language modeling and reasoning."
+
+[checks]
+workflow = "check.yml"
+systems = ["ubuntu-latest"]
+
+[bootstrap.lm]
+repository = "quivers-dev/lm"
+commit = "90ee22c50db784ff2d669027fd835033df6b5019"
+
+[source]
+packages = [
+    "examples/attention_client",
+    "examples/grouped_attention",
+    "examples/lm_client",
+    "examples/solver",
+    "examples/generation",
+]

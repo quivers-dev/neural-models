@@ -1,15 +1,8 @@
 name: Set up Quivers
-description: Check out the external language model interface and install the pinned Python, uv and Quivers environment
+description: Install the pinned Python, uv and Quivers test environment
 runs:
   using: composite
   steps:
-    - name: Check out the external language model interface
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        repository: quivers-dev/lm
-        ref: 90ee22c50db784ff2d669027fd835033df6b5019
-        path: lm
-        persist-credentials: false
     - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: "0.13.10"
@@ -17,10 +10,12 @@ runs:
         no-project: true
         activate-environment: true
         enable-cache: false
-    - name: Install the released compiler and language model interface
+    - name: Install Quivers and its atproto client
       shell: bash
-      working-directory: workspaces/neural-models
+      env:
+        UV_TORCH_BACKEND: ${{ runner.os == 'Linux' && 'cpu' || 'auto' }}
       run: |
-        uv pip install 'quivers==0.98.0' 'pytest==9.2.0' ../../lm
+        uv pip install 'quivers[layers]==0.98.0' 'pytest==9.2.0'
+        uv pip install --no-deps 'qvr-lm @ git+https://github.com/quivers-dev/lm.git@90ee22c50db784ff2d669027fd835033df6b5019'
         uv pip check
         qvr --version

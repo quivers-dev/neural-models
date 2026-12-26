@@ -6,6 +6,9 @@ const model = JSON.parse(
   text.slice("const trained = ".length).trim().slice(0, -1),
 );
 const { edges } = model.facts;
+const source = fs.readFileSync(__dirname + "/../../examples/solver/src/solver/wikipedia.qvr.md", "utf8");
+const code = source.split("```qvr\n").slice(1).map(s => s.split("```")[0].trim()).join("\n\n");
+assert.equal(model.code, code);
 assert.deepEqual(model.facts, require("./facts.json"));
 // Keep this exhaustive reference independent of the model, including its masks.
 function routes(edges, enabled, limit) {

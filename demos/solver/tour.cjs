@@ -2,9 +2,34 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
+// Replay exactly the objective and edge mask chosen on the page.
+async function checkRun({ response, mask, objective }, saved) {
+  const live = await response.json();
+  assert.equal(live.quivers, "0.98.0");
+  const reference = saved[mask];
+  assert.deepEqual(live.paths, reference.paths);
+  function close(actual, expected) {
+    assert.equal(actual.length, expected.length);
+    actual.forEach((value, i) => {
+      assert.ok(Math.abs(value - expected[i]) <= 1e-9 + 1e-8 * Math.abs(expected[i]),
+        "Mask " + mask + ", objective " + objective + ": " + value + " vs " + expected[i]);
+    });
+  }
+  close(live.prior, reference.prior);
+  if (!live.paths.length) return;
+  const step = live.steps[objective], baseline = reference.steps[objective];
+  close([step.loss], [baseline.loss]);
+  close(step.grad, baseline.grad);
+  close(step.after, baseline.after);
+}
+
 async function review(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 840 } });
-  const errors = [];
+  const errors = [], runs = [];
+  page.on("response", response => {
+    const match = new URL(response.url()).pathname.match(/^\/run\/(\d+)\/(\d+)$/);
+    if (match) runs.push({response, mask: Number(match[1]), objective: Number(match[2])});
+  });
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(process.argv[2]);
   const native = await page.locator("html").evaluate(el => el.hasAttribute("data-native"));
@@ -29,6 +54,11 @@ async function review(browser, width) {
   await page.locator("#next").click();
   assert.equal(await page.locator("#number").textContent(), "2");
   assert.ok((await page.locator("#matrix").innerHTML()).length);
+  if (native) {
+    assert.ok(runs.some(r => r.objective === 0) && runs.some(r => r.objective > 0));
+    const saved = await page.evaluate(() => trained.experiments);
+    for (const run of runs) await checkRun(run, saved);
+  } else assert.equal(runs.length, 0);
   assert.deepEqual(errors, []);
   await page.close();
 }

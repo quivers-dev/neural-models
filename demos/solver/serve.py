@@ -1,6 +1,7 @@
 """Run the fixed solver on loopback. No submitted code is evaluated."""
 
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib.metadata import version
 import json
 from mimetypes import guess_type
 import re
@@ -28,6 +29,7 @@ class Handler(BaseHTTPRequestHandler):
             result = evaluate_graph(
                 program, data["facts"], *parameters, masks=[mask], choice=choice
             )[0]
+            result["quivers"] = version("quivers")
             result["ms"] = round(1000 * (perf_counter() - start), 1)
             content = json.dumps(result, allow_nan=False).encode()
             mime = "application/json"

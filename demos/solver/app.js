@@ -233,7 +233,7 @@ async function render() {
       run = await res.json();
       if (ticket !== generation) return;
       status.textContent =
-        "Quivers " + trained.quivers + " · live QVR · " + run.ms + " ms";
+        "Quivers " + run.quivers + " · live QVR · " + run.ms + " ms";
     } catch {
       if (ticket !== generation) return;
       status.textContent = "QVR runtime unavailable. Showing the saved run.";

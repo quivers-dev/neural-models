@@ -1,4 +1,4 @@
-"""Time a rank-64 reindexed linear map with the Quivers 0.92.0 CI harness.
+"""Time a rank-64 reindexed linear map with the Quivers 0.98.0 CI harness.
 
 Run with --quivers-checkout PATH pointing to a Quivers source checkout.
 The default executor records a validated QIEC tensor computation through
@@ -62,7 +62,7 @@ def load_harness(checkout):
     path = checkout / "tests/benchmarks/parity/harness.py"
     expected = "4705b2a10a7cb88ef574c51a65f822637380735e27fa930df7a667aa20a4961e"
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise ValueError(f"{path} differs from the Quivers 0.92.0 timing harness")
+        raise ValueError(f"{path} differs from the Quivers 0.98.0 timing harness")
     spec = importlib.util.spec_from_file_location("quivers_timing_harness", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

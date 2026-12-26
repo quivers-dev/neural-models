@@ -2,7 +2,7 @@
 
 An objective over answers needs the traces that lead to each answer and the mass that remains unresolved. A task defines its state, its legal actions, and its transition, and a policy receives the visible state and one offered action and returns a finite real logit. The task lists each legal action once, and an empty list is recorded as the termination `EmptyMask`.
 
-This division follows the separation of task transitions from policy branches in [`interaction.runs` in the Memory workspace](https://github.com/quivers-dev/memory/blob/10887f3892381811c149bdfbc230c06f85d23322/packages/interaction/src/interaction/runs.qvr.md). The interface here adds path limits and records the action scores used at each node.
+The [attempts task in `interaction.runs`](https://github.com/aaronstevenwhite/human-memory/blob/a93c4359de688e2549cf44b3a0fc5ea6c5581ab3/packages/interaction/src/interaction/runs.qvr.md#the-attempts-task) makes the same distinction. The task determines whether to offer another attempt, and the model determines the probability of success on that attempt. The interface here adds path limits and records the action scores used at each node.
 
 A transition returns a `Move`: it refines the state, emits and moves to a state, finishes with an answer, fails, or cancels. A `Path` records the probability mass of one enumerated sequence of actions, its scored events, and its `Termination`, which is either one of the three terminal moves or the limit at which the path was closed.
 

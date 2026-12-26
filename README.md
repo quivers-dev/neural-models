@@ -80,7 +80,7 @@ through a shared query and key. Run the commands under
 The [second solver module](examples/solver/src/solver/wikipedia.qvr.md)
 uses all six packages. A repeated decoder block scores pages, and a typed
 search distinguishes parallel edges between the same two pages. To see it
-run, open [Six degrees of Wikipedia](demos/solver/index.html) in a browser.
+run, open the [solver tour](demos/solver/index.html) in a browser.
 Compare the gradient of one trace loss with the gradient of the answer
 loss, then remove the link from ChatGPT to San Francisco and compare
 them again. The demo includes QVR runs for all 1,024 edge subsets.

@@ -58,7 +58,7 @@ With fewer than two rewards `advantages` returns `None`. It receives only the re
 
 `clipped` evaluates one contribution to the clipped surrogate objective of [Schulman et al. (2017, §3, eq. (7))](https://doi.org/10.48550/arXiv.1707.06347): the smaller of the advantage-weighted ratio and its clipped counterpart, negated so that the result is a loss. Its first argument is the log ratio for the selected unit, and this package requires the clipping radius to lie in $[0,1)$, a restriction of its own, since Schulman et al. treat the radius as a hyperparameter. For a radius outside this interval, `clipped` returns `None` whatever the advantage, as `advantages` and the marginal loss do where they are undefined.
 
-The calculation chooses its active bound, the upper one for a positive advantage and the lower one for a negative advantage, before exponentiating the log ratio. Both conventions follow [the objective definitions of the `lm` package](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/qvr_lm/objectives.py#L329-L480). A caller decides whether to average these contributions over actions, traces, or prompts.
+As in [`lm`’s `policy_loss`](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/qvr_lm/objectives.py#L410-L480), `clipped` applies the upper bound for a positive advantage and the lower bound for a negative advantage before exponentiating the log ratio. A caller decides whether to average these contributions over actions, traces, or prompts.
 
 ```qvr
 define total(origin : Real, values : D.List[Real]) : Real !{} =

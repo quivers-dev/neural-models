@@ -30,9 +30,9 @@ export define active[n : Nat](events : Int[Fin n], stop : Int) : Real[Fin n] !{}
     let through = cumsum(stops, axis=0)
     return for i : Fin n. select(through[i] - stops[i] > 0.5, 0.0, 1.0)
 
-define weighed[n : Nat, v : Nat](logits : Real[Fin n, Fin v], mask : Real[Fin n], events : Int[Fin n]) : Int[Fin n] * LogWeight !{} =
+define weighed[n : Nat, v : Nat](logits : Real[Fin n, Fin v], mask : Real[Fin n], events : Int[Fin n]) : (Fin v)[Fin n] * LogWeight !{} =
     handle score with W.weigh in
-        symbols[n,v](logits, mask, events)
+        symbols[n,v](logits, mask, for i : Fin n. from_int[Fin v](events[i]))
 
 #! The log probability of a padded sequence of events under `symbols`.
 export define log_probability[n : Nat, v : Nat](logits : Real[Fin n, Fin v], events : Int[Fin n], stop : Int) : Real !{} =

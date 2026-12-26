@@ -56,6 +56,7 @@ const snippets = {
   normalized: [["export define distribution", "A.weights[1,64](logits, mask)"]],
   claim: [["family Claim", "V.verify[Claim]"]],
   check: [["where", "return V.Rejected"]],
+  continuation: [["export program word", "continuation[1]"]],
   testClaim: [["define example", 'expect example("b"']],
 };
 function highlight(text) {
@@ -63,7 +64,7 @@ function highlight(text) {
     .split(/(\b[\w.]+\b)/)
     .map((part) => {
       if (
-        /^(let|family|define|export|return|if|then|else|with|handle|perform|instance|where|import|as|in|test|expect|case|view|theory|sorts|operations|equations|reduct|model|along|of|meta|functor|interface|judgment|rule|deduction|interpret|effect|resume|resumes|handler|syntax|axiom)$/.test(
+        /^(let|family|define|export|return|if|then|else|with|handle|perform|instance|where|import|as|in|test|expect|case|view|theory|sorts|operations|equations|reduct|model|along|of|meta|functor|interface|judgment|rule|deduction|interpret|effect|resume|resumes|handler|syntax|axiom|program|observe|marginalize|object)$/.test(
           part,
         )
       )
@@ -83,7 +84,10 @@ function renderSource() {
   for (const box of all("[data-code]")) {
     const text = snippets[box.dataset.code]
       .map(([start, end]) => {
-        const first = lines.findIndex((line) => line.trim().startsWith(start));
+        const after = box.dataset.code === "check"
+          ? lines.findIndex((line) => line.trim().startsWith("V.verify[Claim]"))
+          : -1;
+        const first = lines.findIndex((line, i) => i > after && line.trim().startsWith(start));
         const last = lines.findIndex((line, i) => i >= first && line.trim().startsWith(end));
         if (first < 0 || last < 0) throw new Error("Missing source excerpt " + start);
         const indent = lines[first].search(/\S/);

@@ -393,19 +393,29 @@ function execution(source, data, highlight, m) {
   cache();
 }
 
-function architecture(source, data, highlight, depth) {
+function architecture(source, data, highlight, depth, index) {
+  const typing = "transformers/typing.qvr.md";
+  const models = "parameterizations/models.qvr.md";
+  const types = program(typing, index.code[typing], {
+    syntax: "export syntax Networks",
+    judge: "export judgment TypeOf",
+  }, highlight);
+  const theories = program(models, index.code[models], {
+    theory: "export theory Looped",
+    stack: "export theory Stacked",
+    view: "export view tie",
+    affine: "module BooleanAffine",
+  }, highlight);
   const q = program(
     "architecture.qvr",
     source,
     {
-      syntax: "syntax Networks",
-      judge: "judgment TypeOf",
-      theory: "theory Loop",
-      stack: "theory Stack",
-      view: "view tie",
+      imports: "import std.weights",
       deduction: "object Step",
       interpret: "interpret depth",
       proof: "export define passes",
+      marginal: "object Candidate",
+      joint: "program joint",
       posterior: "export define posterior",
     },
     highlight,
@@ -417,11 +427,12 @@ function architecture(source, data, highlight, depth) {
     para(
       "A block consumes a stream of hidden states and returns another such stream. A readout consumes hidden states and returns scores. This difference determines where a loop can go. Can we have QVR tell us which programs make sense before we run any of them?",
     ) +
-      q("syntax", "judgment-chart", "Then Twice Block Readout") +
+      q("imports") +
+      types("syntax", "judgment-chart", "Then Twice Block Readout") +
       para(
         "We introduce a judgment with two inputs and one output. Given a program and the shape of its input, infer the shape of its output. Look at the two occurrences of <code>a</code> in the premise of the last rule.",
       ) +
-      q("judge", "judgment-chart", "TypeOf repeat") +
+      types("judge", "judgment-chart", "TypeOf repeat") +
       plate(
         "judgment-chart",
         select(
@@ -459,12 +470,12 @@ function architecture(source, data, highlight, depth) {
     para(
       "Let’s write down what it would mean for two programs to agree for every input. In the first theory, a two-pass loop has a single parameter argument. In the second, a stack takes two.",
     ) +
-      q("theory", "translation", "twice unfold") +
-      q("stack", "translation", "stack expand") +
+      theories("theory", "translation", "twice unfold") +
+      theories("stack", "translation", "stack expand") +
       para(
         "A view translates the operations in the first theory to expressions in the second. Pay particular attention to the image of <code>twice</code>.",
       ) +
-      q("view", "translation", "twice stack") +
+      theories("view", "translation", "twice stack") +
       plate(
         "translation",
         select(
@@ -511,7 +522,11 @@ function architecture(source, data, highlight, depth) {
     para(
       "Suppose someone runs one of our three complete programs, samples a relation and tells us only which relation they sampled. Which program did they run? We can treat the choice of program as a latent variable.",
     ) +
-      q("posterior", "posterior-figure", "prior log_softmax observed") +
+      q("marginal", "posterior-figure", "marginalize observe prior") +
+      para("The first program sums over the possible depths. The second scores a particular depth together with the verb.") +
+      q("joint", "posterior-figure", "observe prior") +
+      para("Handling the score gives us the two log probabilities. Their difference is the log posterior probability of that depth.") +
+      q("posterior", "posterior-figure", "prior total observed") +
       plate(
         "posterior-figure",
         select("prior", "Prior over programs", ["Uniform", "Halve the mass as depth doubles"]) +
@@ -1075,7 +1090,7 @@ export async function experiments(model, highlight) {
     throw Error("Mixed model revisions");
   const choices = variants(model, e, c, d);
   execution(es, e, highlight, model);
-  architecture(as, a, highlight, e.depth);
+  architecture(as, a, highlight, e.depth, await load("definitions.json"));
   control(rs, r, highlight, model);
   coordinates(cs, c, highlight);
   reasoning(ps, d, highlight);

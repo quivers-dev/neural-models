@@ -156,6 +156,13 @@
                 interface.
               </p>
               <pre data-code="signature"></pre>
+              <p>
+                If we know which words followed, we can score a whole continuation.
+                Each row holds the prediction at the corresponding prefix. The
+                <code>observe</code> step reads the probability of each observed
+                word, and <code>W.weigh</code> adds their log probabilities.
+              </p>
+              <pre data-code="continuation"></pre>
             </details>
             <p>
               <code>Fin 16</code> indexes the columns of a single row. Given this row,

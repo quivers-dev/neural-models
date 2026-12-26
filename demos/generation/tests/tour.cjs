@@ -46,6 +46,11 @@ async function review(browser, width, height) {
   assert.match(opening, /C was developed by Dennis M\. Ritchie/);
   assert.equal(await text("plain-p"), "22.4%");
   assert.equal(await text("gated-p"), "81.6%");
+  const moduleCode = async file => (await page.locator('[data-file="' + file + '"]').allTextContents()).join("\n");
+  assert.match(await moduleCode("transformers/typing.qvr.md"), /export judgment TypeOf/);
+  assert.match(await moduleCode("parameterizations/models.qvr.md"), /export view tie/);
+  assert.match(await moduleCode("reasoning/verification.qvr.md"), /export view witness/);
+  assert.match(await moduleCode("architecture.qvr"), /marginalize z : Candidate/);
   const titles = await page.locator("#subject option").allTextContents();
   assert.equal(titles.length, 546);
   assert.equal(new Set(titles).size, titles.length);

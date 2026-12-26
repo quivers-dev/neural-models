@@ -98,6 +98,17 @@ def test_word_program_follows_the_prediction(program, weights):
         torch.testing.assert_close(
             torch.as_tensor(chance, dtype=p.dtype), p[word].log(), **TOL
         )
+    # Score both predictions at their actual prefixes, including the new ID.
+    following = program.run(
+        "predict", torch.tensor([2, 1, 0]), 19, True, mask, 1, *weights
+    ).value.field("probabilities").detach()
+    score = program.run(
+        "continuation", torch.stack([p, following]), torch.tensor([2, 5]),
+        static_arguments=("m=2",),
+    ).value
+    torch.testing.assert_close(
+        torch.as_tensor(score, dtype=p.dtype), p[2].log() + following[5].log(), **TOL
+    )
     draws = 40000
     torch.manual_seed(1201)
     sampled = program.word(m=1).morphism.rsample(

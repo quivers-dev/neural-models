@@ -86,7 +86,7 @@ export define predict(ids : Int[Fin 3], relation : Int, conditioned : Bool, allo
     return {attention=attention[0], gate=gate, hidden=h[0], logits=logits[0], probabilities=p[0]}
 ```
 
-`word` states the distribution of the next word as a program: it draws one word per row from `Categorical` with the probabilities that `predict` returns, so a word the grammar does not allow has probability zero. `chance` reads the log probability of one word from the weight that `word` adds when that word is observed.
+`word` states the distribution of the next word as a program: it draws one word per row from `Categorical` with the probabilities that `predict` returns, so a word the grammar does not allow has probability zero. `continuation` observes a sequence of IDs against the predictions at their respective prefixes. Its weight adds the log probabilities of the individual choices. `chance` specializes this computation to a single position.
 
 ```qvr
 #! The next word, drawn with the probabilities of the allowed words.
@@ -96,14 +96,16 @@ export program word[m : Nat](probabilities : Real[Fin m, Fin 64]) : m -> m
 
 export word
 
-#! The log probability of one word under `word`.
-export define chance(probabilities : Real[Fin 64], id : Int) : Real !{} =
-    let (y, w) <- weighed(probabilities, id)
+export define continuation[m : Nat](probabilities : Real[Fin m, Fin 64], ids : Int[Fin m]) : Real !{} =
+    let (words, w) <- weighed(probabilities, ids)
     return weight_value(w)
 where
-    define weighed(p : Real[Fin 64], i : Int) : Int[Fin 1] * LogWeight !{} =
+    define weighed(p : Real[Fin m, Fin 64], xs : Int[Fin m]) : (Fin 64)[Fin m] * LogWeight !{} =
         handle score with W.weigh in
-            word[1]([p], [i])
+            word[m](p, for i : Fin m. from_int[Fin 64](xs[i]))
+
+export define chance(probabilities : Real[Fin 64], id : Int) : Real !{} =
+    continuation[1]([probabilities], [id])
 ```
 
 ## Checking a claim

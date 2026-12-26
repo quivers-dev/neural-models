@@ -14,11 +14,11 @@ const sections = {
   ownerImports: ["import parameterizations", "instance q", "fields-figure", []],
   individual: ["family Stream", "meta define", "fields-figure", ["perform", "B.decode"]],
   meta: ["meta define", "$expose", "fields-figure", ["TypeRecord", "DeclComputation"]],
-  evidence: ["theory Evidence", "view witness", "proof-figure", ["both", "absent"]],
-  boolean: ["define absent", "model BooleanEvidence", "proof-figure", ["both"]],
-  runtime: ["define licensed", "family Claim", "proof-figure", ["RuntimeEvidence"]],
+  evidence: ["export theory Evidence", "export view witness", "proof-figure", ["both", "absent"]],
+  boolean: ["export define absent", "export model BooleanEvidence", "proof-figure", ["both"]],
+  runtime: ["export define licensed", "export family Claim", "proof-figure", ["RuntimeEvidence"]],
   shape: ["family Tokens", "family Projection", "slot-figure", ["Graph", "Fin 9"]],
-  embed: ["let embedded", "let mask", "slot-figure", ["LM.embed", "x[i]"]],
+  embed: ["let embedded", "let mask", "slot-figure", ["LM.embed", "x[int(i)]"]],
   visibility: ["define visibility", "define gqa", "mask-figure", ["A.visibility", "ids[i] != 0"]],
   gqa: ["define gqa", "instance shared", "head-figure", ["assignment", "w.key", "w.val"]],
   loop: [
@@ -37,11 +37,11 @@ const sections = {
     "actions-figure",
     ["A.weights"],
   ],
-  loss: ["export define plan_loss", "theory Copy", "teach-figure", ["Score.symbol", "target"]],
-  copy: ["theory Copy", "theory Evidence", "proof-figure", ["wrong_property"]],
-  view: ["view witness", "define absent", "proof-figure", ["licensed", "both"]],
-  model: ["model BooleanEvidence", "define licensed", "proof-figure", ["reduct"]],
-  verify: ["family Claim", null, "proof-figure", ["licensed", "V.Accepted", "V.Rejected"]],
+  loss: ["export define plan_loss", "family Claim", "teach-figure", ["Score.symbol", "target"]],
+  copy: ["export theory Copy", "export theory Evidence", "proof-figure", ["wrong_property"]],
+  view: ["export view witness", "export define absent", "proof-figure", ["licensed", "both"]],
+  model: ["export model BooleanEvidence", "export define licensed", "proof-figure", ["reduct"]],
+  verify: ["family Claim", null, "proof-figure", ["V.matches"]],
 };
 
 async function read(path) {
@@ -51,15 +51,21 @@ async function read(path) {
 }
 
 export async function renderCode(highlight) {
-  const [decoder, owners] = await Promise.all([read("decoder.qvr"), read("owners.qvr")]);
+  const [decoder, owners, index] = await Promise.all([
+    read("decoder.qvr"), read("owners.qvr"), read("definitions.json").then(JSON.parse),
+  ]);
+  const verification = "reasoning/verification.qvr.md";
   for (const el of document.querySelectorAll("[data-excerpt]")) {
     const name = el.dataset.excerpt;
     const source = ["requests", "derive", "ownerImports", "individual", "meta"].includes(name)
       ? owners
-      : decoder;
+      : ["copy", "evidence", "view", "boolean", "model", "runtime"].includes(name)
+        ? index.code[verification]
+        : decoder;
     const [start, end, figure, links] = sections[name];
     const first = source.indexOf(start);
-    el.dataset.file = source === owners ? "owners.qvr" : "decoder.qvr";
+    el.dataset.file = source === owners ? "owners.qvr"
+      : source === decoder ? "decoder.qvr" : verification;
     const last = end ? source.indexOf(end, first + 1) : source.length;
     if (first < 0 || last <= first) throw Error("Check excerpt " + name);
     const text = source.slice(first, last).trimEnd();

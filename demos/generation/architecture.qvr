@@ -1,3 +1,4 @@
+import std.weights as W
 import transformers.typing as Typing
 import parameterizations.models as Models
 
@@ -25,7 +26,35 @@ export define passes() : Int !{} =
     let proof = (Schedule.rule_compose[0,1,2](left,right) : Schedule.SpanProof(0,2,Pair))
     depth[0,2,Pair](proof)
 
+object Candidate : FinSet 3
+object Trial : FinSet 1
+object Verb : FinSet 2
+
+program evidence(logits : Real[Fin 3, Fin 2], prior : Real[Fin 3]) : Trial -> Verb
+    marginalize z : Candidate <- Categorical(probs=prior)
+        observe y : Trial <- Categorical(logits=logits[z])
+    return y
+
+export evidence
+
+program joint(logits : Real[Fin 3, Fin 2], prior : Real[Fin 3]) : Trial -> Verb
+    observe z : Trial <- Categorical(probs=prior)
+    observe y : Trial <- Categorical(logits=logits[z])
+    return y
+
+export joint
+
 export define posterior(logits : Real[Fin 3, Fin 2], prior : Real[Fin 3], observed : Int) : Real[Fin 3] !{} =
-    let scores = log_softmax(logits,axis=1)
-    let joint = for i : Fin 3. log(prior[i]) + scores[i,observed]
-    return softmax(joint,axis=0)
+    let (outcome, total) <- denominator(logits, prior, observed)
+    let cases <- traverse([0,1,2], i -> numerator(logits, prior, i, observed))
+    return exp(cases - weight_value(total))
+where
+    define denominator(x : Real[Fin 3, Fin 2], p : Real[Fin 3], y : Int) : (Fin 2)[Fin 1] * LogWeight !{} =
+        handle score with W.weigh in
+            evidence(x, p, [from_int[Fin 2](y)])
+    define numerator(x : Real[Fin 3, Fin 2], p : Real[Fin 3], z : Int, y : Int) : Real !{} =
+        let (result, w) <- both(x, p, z, y)
+        return weight_value(w)
+    define both(x : Real[Fin 3, Fin 2], p : Real[Fin 3], z : Int, y : Int) : (Fin 2)[Fin 1] * LogWeight !{} =
+        handle score with W.weigh in
+            joint(x, p, [from_int[Fin 3](z)], [from_int[Fin 2](y)])

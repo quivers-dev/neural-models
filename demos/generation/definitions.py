@@ -58,6 +58,10 @@ def build():
     assert (
         files["generation.txt"].read_bytes() == (HERE / "generation.txt").read_bytes()
     )
+    for module in ("reasoning/verification", "parameterizations/models", "transformers/typing"):
+        package = module.split("/")[0]
+        key = module + ".qvr.md"
+        files[key] = client.parents[2] / "packages" / package / "src" / key
     definitions, references, codes = {}, {}, {}
     for name, file in files.items():
         graph = ws.graph_for(file)

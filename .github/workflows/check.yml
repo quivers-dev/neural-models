@@ -8,6 +8,10 @@ on:
     types: [published]
   workflow_dispatch:
 
+concurrency:
+  group: neural-models-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -29,15 +33,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-qvr
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: "22.22.0"
-          package-manager-cache: false
-      - name: Check the saved models and graph offline
-        run: |
-          cmp demos/generation/generation.txt examples/generation/src/generation.qvr.md
-          (cd demos/solver && node check.js)
-          python -m pytest -q demos/generation/tests/test_model.py
       - name: Check the members and list them
         id: members
         run: |
@@ -68,6 +63,84 @@ jobs:
         env:
           PYTEST_ADDOPTS: ${{ matrix.member == 'generation' && '../../demos/generation/tests/test_live.py' || '' }}
         run: qvr ci source --member "${{ matrix.member }}"
+
+  demos:
+    name: Exercise ${{ matrix.suite }}
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [models, generation, solver]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22.22.0"
+          package-manager-cache: false
+      - name: Prepare pinned sources
+        run: python .github/stage.py ${{ matrix.suite != 'models' && matrix.suite || '' }}
+      - name: Check the saved models and graph offline
+        if: matrix.suite == 'models'
+        run: |
+          cmp demos/generation/generation.txt examples/generation/src/generation.qvr.md
+          (cd demos/solver && node check.js)
+          python -m pytest -q demos/generation/tests/test_model.py
+          cd demos/generation
+          python -m pytest -q corpus_test.py model_test.py test_*.py
+          python definitions.py | cmp - definitions.json
+      - name: Exercise static and native pages in Chrome
+        if: matrix.suite != 'models'
+        run: bash .github/check-browser.sh "${{ matrix.suite }}"
+
+  timings:
+    name: Compare ${{ matrix.suite }} with PyTorch
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [matrix, generation, decoder]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-qvr
+      - name: Prepare pinned sources
+        run: python .github/stage.py ${{ matrix.suite == 'generation' && 'generation' || '' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quivers-dev/quivers
+          ref: 1aab9f23152a5b13ec6aa76299403489146c8559 # v0.98.0
+          path: .timing
+          sparse-checkout: tests/benchmarks/parity
+          persist-credentials: false
+      - name: Compare forward, training and isolated backward execution
+        run: |
+          core="$GITHUB_WORKSPACE/.timing"
+          cd "$QVR_NEURAL_SOURCE"
+          case "${{ matrix.suite }}" in
+            matrix|generation)
+              python benchmarks/${{ matrix.suite }}.py --quivers-checkout "$core" --report "$RUNNER_TEMP/results.json"
+              ;;
+            decoder)
+              for mode in "" "--backward-only"; do
+                python benchmarks/decoder.py --executor compiled --quivers-checkout "$core" --case decode --case grouped $mode
+                python packages/parameterizations/benchmarks/reindex.py --executor compiled --quivers-checkout "$core" $mode
+              done
+              ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.suite != 'decoder'
+        with:
+          name: timing-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results.json
+          if-no-files-found: error
 
   plan:
     name: Plan publication at the verified tag

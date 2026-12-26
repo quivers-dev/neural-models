@@ -217,6 +217,8 @@ def main():
                 **options,
             )
         except harness.ParityFailure as error:
+            if os.environ.get("CI"):
+                raise
             # A slow measurement is an outcome of this diagnostic. The
             # recorder printed both intervals before testing the threshold.
             print(str(error), flush=True)

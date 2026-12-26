@@ -48,7 +48,7 @@ const snippets = {
   rows: [["let rows =", "let context = matmul"]],
   read: [["instance weights", "update(x, w)"]],
   repeat: [
-    ["define loop", "D.repeat["],
+    ["define loop", "D.fold_left["],
     ["let h <- loop", "let h <- loop"],
   ],
   testLoop: [["define repeated", "expect repeated(2)"]],

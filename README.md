@@ -8,12 +8,12 @@ library also works with computations that have no neural components.
 
 ## Getting started
 
-Use Python 3.14 and Quivers 0.96.0. From the workspace root, in a fresh environment, install that release, which the source checks also use. PyTorch is a
+Use Python 3.14 and Quivers 0.96 or later, as every member's manifest requires. From the workspace root, in a fresh environment, install it. PyTorch is a
 Quivers dependency, and the host checks also use pytest. The language model
 client uses the additional dependency described under [Examples](#examples).
 
 ```sh
-python -m pip install 'quivers @ git+https://github.com/quivers-dev/quivers.git@83310a051f79dd0d590c0b65c95abe56b8da0ffa' pytest
+python -m pip install 'quivers>=0.96' pytest
 (cd examples/attention_client && qvr lock && qvr build --offline && qvr test --no-cache src)
 ```
 
@@ -32,8 +32,8 @@ it depends directly. No member has an optional integration.
 | [`parameterizations`](packages/parameterizations/README.md) | Compose maps, interpret requests for parameter values and change the coordinates of a model. | None |
 | [`neural`](packages/neural/README.md) | Project tensors, normalize features and combine a branch with its input. | `parameterizations` |
 | [`attention`](packages/attention/README.md) | Build visibility masks, compute contexts and assign heads to banks. | `neural` |
-| [`transformers`](packages/transformers/README.md) | Compose a decoder block with fixed, shared or adaptive depth. | `attention`, `neural` |
-| [`neural_lm`](packages/neural_lm/README.md) | Score token sequences and distinguish a stop event from an observed prefix. | `transformers` |
+| [`transformers`](packages/transformers/README.md) | Compose a decoder block with fixed, shared or adaptive depth. | `attention`, `neural`, `parameterizations` |
+| [`neural_lm`](packages/neural_lm/README.md) | State next-symbol events, the stop included, as a program, and read and sample its law. | None |
 | [`reasoning`](packages/reasoning/README.md) | Enumerate bounded traces, verify answers and compare objectives for learning. | None |
 
 ## Examples
@@ -75,11 +75,11 @@ Use `python -m pip install ../../lm` to make the Python distribution
 interface available to the host checks. No pretrained weights or
 checkpoint provider are needed.
 
-The [solver](examples/solver/src/solver.qvr.md) shows that optimizing the
-likelihood of one solution differs from optimizing the likelihood of its
-answer. It uses `reasoning` to compare symbolic, linear and decoder policies
-on an arithmetic task small enough to enumerate, and its decoder combines
-`transformers` and `neural_lm`. A correct answer can follow any of three
+The [solver](examples/solver/src/solver.qvr.md) computes both the likelihood
+of one solution and the likelihood of its answer, so that a learner can
+optimize either. It uses `reasoning` to compare symbolic, linear and decoder policies
+on an arithmetic task small enough to enumerate, and its decoder comes from
+`transformers`. A correct answer can follow any of three
 histories, and the training check differentiates their total probability
 through a shared query and key. Run the commands under
 [Development](#development) with `project=examples/solver` to exercise it.

@@ -29,7 +29,7 @@ from quivers.dsl import loads
 from quivers.qiec.numbers import static_shape
 
 from model import Model
-from native import CPU, HERE, MODEL, read_weights, roots
+from native import CPU, HERE, MODEL, differentiable, read_weights, roots
 
 IDS = [3, 9, 12, 0, 0, 0, 0, 0, 0, 1, 4, 5]
 TARGET = 1
@@ -115,7 +115,8 @@ class Experiment:
         }
 
     def call(self, name, *args):
-        return self.program.run(name, *args, numbers=CPU)
+        with differentiable():
+            return self.program.run(name, *args, numbers=CPU)
 
     def reference_plan(self, q, key):
         _, slots = torch.func.functional_call(

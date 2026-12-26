@@ -4,7 +4,7 @@ The number of weights that a projection needs depends on how the projection is p
 
 ## Dense weights and factors
 
-`project` accepts input rows `x` and a weight matrix `w`, in that order, and returns $xw$. `factored` applies two maps, first into the intermediate space and then out of it, returning $(xu)v$. Since it multiplies the rows by each factor in turn, it never materializes a $d$ by $k$ matrix. The equality $(xu)v=x(uv)$ holds over the reals, though the two orders may round differently on finite-precision tensors. All dimensions are static and each operation is pure. QVR's [matrix-product lowering](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/src/quivers/dsl/qiec_lowering.py#L8100) checks the contracted dimensions, and so a call whose inner widths disagree is rejected at compile time.
+`project` accepts input rows `x` and a weight matrix `w`, in that order, and returns $xw$. `factored` applies two maps, first into the intermediate space and then out of it, returning $(xu)v$. Since it multiplies the rows by each factor in turn, it never materializes a $d$ by $k$ matrix, and a host check that records the shape of every intermediate tensor finds none of that shape.
 
 ```qvr
 export define project[n : Nat, d : Nat, k : Nat](x : Real[Fin n, Fin d], w : Real[Fin d, Fin k]) : Real[Fin n, Fin k] !{} =
@@ -14,7 +14,9 @@ export define factored[n : Nat, d : Nat, r : Nat, k : Nat](x : Real[Fin n, Fin d
     return matmul(matmul(x, u), v)
 ```
 
-A bias gives an affine projection: `affine` adds the same vector of the output width to each row of $xw$. The bias remains independently addressable even when a caller changes how the weight matrix is parameterized. A familiar instance occurs in [Salimans and Kingma (2016, §2, equations (1)–(2))](https://arxiv.org/abs/1602.07868v3), where a magnitude and a direction determine a weight vector and the bias remains a separate argument.
+The equality $(xu)v=x(uv)$ holds over the reals, though the two orders may round differently on finite-precision tensors. All dimensions are static and each operation is pure. QVR's [matrix-product lowering](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/src/quivers/dsl/qiec_lowering.py#L8100) checks the contracted dimensions, and so a call whose inner widths disagree is rejected at compile time.
+
+A bias gives an affine projection: `affine` adds the same vector of the output width to each row of $xw$. The bias remains independently addressable even when a caller changes how the weight matrix is parameterized. A familiar instance occurs in [Salimans and Kingma (2016, §2, equations (1)–(2))](https://doi.org/10.48550/arXiv.1602.07868), where a magnitude and a direction determine a weight vector and the bias remains a separate argument.
 
 ```qvr
 export define affine[n : Nat, d : Nat, k : Nat](x : Real[Fin n, Fin d], w : Real[Fin d, Fin k], bias : Real[Fin k]) : Real[Fin n, Fin k] !{} =

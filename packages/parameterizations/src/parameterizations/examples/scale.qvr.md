@@ -1,11 +1,6 @@
 # Learning a scale once or twice
 
-Suppose a computation scales its input twice. A scale of three sends two to
-eighteen, while choosing three for the first call and four for the second sends the
-same input to twenty-four. Choosing one scale for both occurrences of a generator
-follows the parameter specification of [Gavranović (2020, §2.4, Definitions 3–4)](https://doi.org/10.4204/EPTCS.323.15). The first test
-compares the two choices in the same computation and also applies a Boolean
-readout, `Compare`, after the repeated scale.
+Suppose a computation scales its input twice. A scale of three sends two to eighteen, while choosing three for the first call and four for the second sends the same input to twenty-four. Under the first choice both occurrences of the scale receive one parameter, as in the parameter specification of [Gavranović (2020, §2.4, Definition 4)](https://doi.org/10.4204/EPTCS.323.15). The first test compares the two choices in the same computation and also applies a Boolean readout, `Compare`, after the repeated scale.
 
 ```qvr
 import parameterizations as P
@@ -42,10 +37,7 @@ test "a shared scale and two separate scales" =
 
 ## Different coordinates for the two steps
 
-Let the first step read $q$ and the second $q+1$. For $q=3$ this has the same
-value at two as the independent calculation, but changing $q$ changes both
-factors, so that $q=4$ gives $4\cdot 5\cdot 2=40$. [Fanout](../maps.qvr.md) describes the dependence and
-[Reindex](../models.qvr.md) leaves the two original steps intact.
+Let the first step read $q$ and the second $q+1$. For $q=3$, `Linked` sends two to twenty-four, as the separate scales three and four do, but changing $q$ changes both factors, so that $q=4$ gives $4\cdot 5\cdot 2=40$. [Fanout](../maps.qvr.md) describes the dependence and [Reindex](../models.qvr.md) leaves the two original steps intact.
 
 ```qvr
 module Scalar : M.Carrier
@@ -68,11 +60,7 @@ test "one coordinate determines both scales" =
 
 ## Preserving a client's effects
 
-Take a third scale from a reader. The function passed to `reindex` still
-requests it, and the outer [handler](../readers.qvr.md) chooses its value, so
-changing the handler changes the result even when the explicit parameter is
-fixed. The example uses the distinction between returning and handling
-an operation in [Pretnar (2015, §§2.1.1 and 3)](https://www.eff-lang.org/handlers-tutorial.pdf).
+We take a third scale from a reader. The function passed to `reindex` still requests it, and the outer [handler](../readers.qvr.md) chooses its value, so changing the handler changes the result even when the explicit parameter is fixed. The example relies on an operation call propagating outward until an enclosing handler with a matching clause handles it, as in [Pretnar (2015, §§2.1.1 and 3)](https://doi.org/10.1016/j.entcs.2015.12.003).
 
 ```qvr
 instance gain : R.Reader[Real]
@@ -93,9 +81,7 @@ test "the client's reader remains available after reindexing" =
     expect observe_gain(1.0) == 8.0 exactly
 ```
 
-Two calls to `extra` take the same explicit scale and request the reader
-twice. Counting these requests distinguishes sharing a value from caching
-a result, since a cached result would have required only one request.
+Two calls to `extra` take the same explicit scale and request the reader twice. Counting these requests distinguishes sharing a value from caching a result, since a cached result would have required only one request.
 
 ```qvr
 define requests() : Int !{} =

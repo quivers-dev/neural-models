@@ -72,3 +72,25 @@ def test_cached_positions_and_gradients(program, packed):
     actual_grad = torch.autograd.grad(actual, wrt, cotangent, retain_graph=True)
     expected_grad = torch.autograd.grad(expected, wrt, cotangent)
     torch.testing.assert_close(actual_grad, expected_grad)
+
+
+def test_hidden_large_score_keeps_gradient_finite():
+    client = loads(
+        "import attention as A\n"
+        "define w(s : Real[Fin 1, Fin 3], m : Bool[Fin 1, Fin 3]) : Real[Fin 1, Fin 3] !{} =\n"
+        "    A.weights[1,3](s, m)\n",
+        roots=(
+            SRC,
+            SRC.parents[1] / "neural/src",
+            SRC.parents[1] / "parameterizations/src",
+        ),
+    )
+    scores = torch.tensor([[0.0, 2000.0, 1.0]], dtype=torch.float64, requires_grad=True)
+    mask = torch.tensor([[True, False, True]])
+    actual = client.run("w", scores, mask).value
+    expected = torch.softmax(scores.masked_fill(~mask, float("-inf")), dim=1)
+    torch.testing.assert_close(actual, expected, atol=1e-12, rtol=1e-12)
+    (gradient,) = torch.autograd.grad(actual[0, 0], scores)
+    (reference,) = torch.autograd.grad(expected[0, 0], scores)
+    assert torch.isfinite(gradient).all()
+    torch.testing.assert_close(gradient, reference, atol=1e-12, rtol=1e-12)

@@ -14,11 +14,16 @@ from quivers.structural.signature import Term
 from quivers.structural.theories.judgments import JudgmentFailure
 import torch
 
+import native
+
 HERE = Path(__file__).resolve().parent
 
 
+TYPING = "transformers.typing:"
+
+
 def term(operation, *children):
-    return Term(op=operation, args=children)
+    return Term(op=TYPING + operation, args=children)
 
 
 def check():
@@ -27,12 +32,13 @@ def check():
     digest = hashlib.sha256(model.read_bytes()).hexdigest()
     if records["model_sha256"] != digest:
         raise ValueError("Rebuild the execution trace from this checkpoint")
-    module = loads((HERE / "architecture.qvr").read_text())
-    status = module.theory_layer.views["tie"].obligations[0].status
+    module = loads((HERE / "architecture.qvr").read_text(), roots=native.roots())
+    status = module.theory_layer.views["parameterizations.models:tie"].obligations[0].status
     assert status == "established"
     depth = int(module.run("passes").value)
     assert depth == 2
-    judgment = module.judgments["TypeOf"]
+    typing = TYPING + "TypeOf"
+    judgment = module.judgments[typing]
     block, head = term("Block"), term("Readout")
     pair = term("Twice", block)
     schedules = [
@@ -52,8 +58,8 @@ def check():
     for name, tree, passes in schedules:
         try:
             result = judgment.infer(
-                "TypeOf", from_term(tree), from_term(term("Hidden")), None
-            )[0][0].op
+                typing, from_term(tree), from_term(term("Hidden")), None
+            )[0][0].op.removeprefix(TYPING)
         except JudgmentFailure:
             result = None
         assert (result == "Scores") == (passes is not None)

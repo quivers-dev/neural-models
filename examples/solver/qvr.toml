@@ -10,6 +10,5 @@ modules = ["solver", "solver.wikipedia"]
 reasoning = { path = "../../packages/reasoning" }
 neural = { path = "../../packages/neural" }
 transformers = { path = "../../packages/transformers" }
-neural_lm = { path = "../../packages/neural_lm" }
 attention = { path = "../../packages/attention" }
 parameterizations = { path = "../../packages/parameterizations" }

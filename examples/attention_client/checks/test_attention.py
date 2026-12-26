@@ -297,7 +297,11 @@ def test_checkpoint_survives_helper_rename(program, tmp_path):
     torch.save(weights, checkpoint)
     renamed = tmp_path / SOURCE.name
     renamed.write_text(SOURCE.read_text().replace("attend(", "attend_prefix("))
-    rebuilt = load(renamed, roots=(tmp_path, LIBRARY))
+    packages = SOURCE.parents[3] / "packages"
+    rebuilt = load(
+        renamed,
+        roots=(tmp_path, LIBRARY, packages / "attention/src", packages / "neural/src"),
+    )
     assert any(c.name == "attend_prefix" for c in rebuilt.qiec.computations)
     fields = reader_fields(rebuilt.qiec, entry)
     assert fields == reader_fields(program.qiec, entry)

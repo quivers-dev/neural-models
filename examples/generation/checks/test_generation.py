@@ -83,6 +83,38 @@ def test_empty_and_singleton_masks(program, weights, allowed):
     torch.testing.assert_close(result.field("probabilities"), mask.double())
 
 
+def test_word_program_follows_the_prediction(program, weights):
+    """Read and sample the next-word program against the probabilities of ``predict``."""
+    ids = torch.tensor([1, 0, 0])
+    mask = torch.zeros(64, dtype=torch.bool)
+    mask[[2, 5, 9, 40]] = True
+    p = (
+        program.run("predict", ids, 19, True, mask, 1, *weights)
+        .value.field("probabilities")
+        .detach()
+    )
+    for word in (2, 5, 9, 40):
+        chance = program.run("chance", p, word).value
+        torch.testing.assert_close(
+            torch.as_tensor(chance, dtype=p.dtype), p[word].log(), **TOL
+        )
+    draws = 40000
+    torch.manual_seed(1201)
+    sampled = program.word(m=1).morphism.rsample(
+        torch.zeros(1, 1), torch.Size([draws]), {"probabilities": p[None]}
+    )
+    counts = torch.bincount(sampled.reshape(-1).long(), minlength=64).double()
+    assert counts[~mask].sum() == 0
+    expected = draws * p[mask]
+    chi_square = ((counts[mask] - expected).square() / expected).sum()
+    # The 0.999 quantile of a chi-square with three degrees of freedom.
+    assert chi_square < 16.27
+    # Negative controls: the same counts reject a tempered law and the uniform
+    # law over the allowed words.
+    for wrong in (p[mask] ** 0.8 / (p[mask] ** 0.8).sum(), torch.full((4,), 0.25, dtype=p.dtype)):
+        assert ((counts[mask] - draws * wrong).square() / (draws * wrong)).sum() > 16.27
+
+
 def test_verify_triple(program):
     for edge, expected in (
         (("a", "P737", "b"), 1.0),

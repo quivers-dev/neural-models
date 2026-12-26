@@ -18,19 +18,13 @@ import attention.cache as C
 
 define compare() : Real[Fin 2] !{} =
     let x = [[1.0],[-1.0]]
-    let q = [[[1.0]],[[-1.0]]]
-    let key = [[[1.0]]]
-    let val = [[[2.0]]]
-    let out = [[[1.0]],[[0.5]]]
-    let gains = [1.0]
-    let up = [[1.0]]
-    let down = [[0.5]]
-    let assignment = [0,0]
+    let heads : B.Attention[1,1,1,2,1] = {gain=[1.0], query=[[[1.0]],[[-1.0]]], key=[[[1.0]]], value=[[[2.0]]], out=[[[1.0]],[[0.5]]], assignment=[0,0]}
+    let feed : B.FeedForward[1,1] = {gain=[1.0], up=[[1.0]], down=[[0.5]]}
     let mask = [[true,false],[true,true]]
-    let full <- B.decode[2,1,1,1,2,1,1](x,q,key,val,out,assignment,mask,gains,gains,up,down)
+    let full <- B.decode[2,1,1,1,2,1,1](heads,feed,x,mask)
     let empty <- C.empty_banks[2,1,1,1](19)
-    let a <- B.step[2,1,1,1,2,1,1](empty,19,[x[0]],q,key,val,out,assignment,8,0,true,false,gains,gains,up,down)
-    let b <- B.step[2,1,1,1,2,1,1](a.state,19,[x[1]],q,key,val,out,assignment,9,0,true,false,gains,gains,up,down)
+    let a <- B.step[2,1,1,1,2,1,1](empty,19,heads,feed,[x[0]],8,0,true,false)
+    let b <- B.step[2,1,1,1,2,1,1](a.state,19,heads,feed,[x[1]],9,0,true,false)
     return [full[0,0]-a.output[0,0],full[1,0]-b.output[0,0]]
 
 test "both prefixes match the full decoder" [numbers=float64] =

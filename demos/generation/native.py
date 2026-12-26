@@ -20,6 +20,7 @@ pass on synthetic token IDs with the raw model using the same checkpoint.
 Both run on a CPU.
 """
 
+from contextlib import contextmanager
 from functools import lru_cache
 import argparse
 import hashlib
@@ -31,6 +32,8 @@ import re
 
 import torch
 from quivers.dsl import loads
+from quivers.continuous.tensor_backend import TensorBackend
+from quivers.qiec.distributions import install_distribution_backend
 from quivers.qiec.numbers import NumberDomain
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +49,27 @@ BLOCK = ("q", "key", "val", "out", "a", "b", "up", "down")
 PREVIEW = dict(n=48, d=32, k=8, h=4, g=2, f=64, v=512, slots=9)
 MODEL = HERE / "learned/model.json"
 CPU = NumberDomain(real="float32", device="cpu", fused=True)
+
+
+@contextmanager
+def differentiable():
+    """Score distributions through PyTorch for the duration of a block.
+
+    The reference backend computes densities in host numbers and refuses an
+    argument that carries a gradient, so a run that trains through a program's
+    weight, such as ``neural_lm.symbol``, installs the tensor backend.
+
+    Yields
+    ------
+    None
+        Control returns to the block with the tensor backend installed; the
+        previous backend is restored afterwards.
+    """
+    previous = install_distribution_backend(TensorBackend())
+    try:
+        yield
+    finally:
+        install_distribution_backend(previous)
 
 
 def roots(workspace=None):
@@ -234,7 +258,8 @@ class Decoder:
         try:
             self.weights["pointer"] = pointer = original.detach().requires_grad_()
             before = scores(prefix)
-            loss = self.program.run("plan_loss", before, target, numbers=CPU).value
+            with differentiable():
+                loss = self.program.run("plan_loss", before, target, numbers=CPU).value
             (grad,) = torch.autograd.grad(loss, pointer)
             with torch.no_grad():
                 self.weights["pointer"] = pointer - rate * grad

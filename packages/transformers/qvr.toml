@@ -4,9 +4,10 @@ version = "0.1.0"
 description = "Decoder blocks, typed depth schedules, token embeddings and readouts"
 quivers = ">=0.96"
 source = "src"
-modules = ["transformers", "transformers.block", "transformers.depth", "transformers.decoder"]
-examples = ["schedules", "incremental"]
+modules = ["transformers", "transformers.block", "transformers.depth", "transformers.decoder", "transformers.models", "transformers.typing"]
+examples = ["schedules", "incremental", "layers"]
 
 [dependencies]
 attention = {path = "../attention"}
 neural = {path = "../neural"}
+parameterizations = {path = "../parameterizations"}

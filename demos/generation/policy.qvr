@@ -1,6 +1,5 @@
 import std.data as D
 import neural_lm as N
-import neural_lm.next as Next
 import lm.autoregressive as AR
 import lm.objectives as O
 import reasoning.control as C
@@ -63,7 +62,7 @@ where
                 case token
                     D.Some(i) =>
                         if i == 0 || i == 1 then
-                            let p <- Next.symbol[2](scores[0],i)
+                            let p <- N.symbol[2](scores[0],i)
                             return D.Some(p)
                         else
                             return D.None
@@ -77,7 +76,7 @@ where
 family Losses : Type = {answer : D.Option[Real], outcome : Real}
 
 export define answer_losses(tree : Tree, pair : Pair, goal : Goal) : Losses !{} =
-    let nll <- R.trace_marginal[Int,Edge](matches,tree)
+    let nll <- R.marginal[Int,Edge](matches,tree)
     let reward <- R.expectation[Int,Edge](utility,tree)
     return {answer=nll,outcome=0.0-reward}
 where

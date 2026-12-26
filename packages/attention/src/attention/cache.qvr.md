@@ -66,7 +66,48 @@ export define step[n : Nat, k : Nat, v : Nat](state : State[n,k,v], revision : I
 Equivalence to the full causal mask requires strictly increasing positions
 within each segment in arrival order. Otherwise a later token can have a
 position visible to an earlier query, and a prefix cannot reproduce that row
-until the later token has arrived. `append` and `step` thus refuse an active token whose position is at or before a valid stored position of its segment. A padded token is exempt, since it never serves as a key and its own query sees nothing.
+until the later token has arrived. `append` and `transformers.block.checked_step` thus refuse an active token whose position is at or before a valid stored position of its segment. A padded token is exempt, since it never serves as a key and its own query sees nothing.
+
+The tests below store a padded token with value 32 and then read a query in the same segment, which sees only the real token with value 3. They also check that an append refused for a stale revision leaves the stored keys, values and positions unchanged.
+
+```qvr
+define padded_then_query() : Real !{} =
+    let s0 <- empty[3,1,1](5)
+    let a <- append[3,1,1](s0, 5, [1.0], [32.0], 0, 1, false)
+    let b <- step[3,1,1](a.state, 5, [0.0], [0.0], [3.0], 1, 1, true)
+    return b.output[0]
+
+define refused_append() : {first : State[2,1,1], second : State[2,1,1], accepted : Bool} !{} =
+    let s0 <- empty[2,1,1](5)
+    let a <- append[2,1,1](s0, 5, [1.0], [2.0], 0, 1, true)
+    let b <- append[2,1,1](a.state, 6, [7.0], [8.0], 4, 1, true)
+    return {first = a.state, second = b.state, accepted = b.accepted}
+
+define refused_accepted() : Bool !{} =
+    let r <- refused_append()
+    return r.accepted
+
+define refused_keys() : Real[Fin 2, Fin 1] !{} =
+    let r <- refused_append()
+    return r.second.keys - r.first.keys
+
+define refused_values() : Real[Fin 2, Fin 1] !{} =
+    let r <- refused_append()
+    return r.second.values - r.first.values
+
+define refused_positions() : Int[Fin 2] !{} =
+    let r <- refused_append()
+    return r.second.positions - r.first.positions
+
+test "a padded token is never a key" [numbers=float64] =
+    expect padded_then_query() == 3.0 within 1e-12
+
+test "a refused append changes no stored slot" [numbers=float64] =
+    expect not refused_accepted()
+    expect refused_keys() == [[0.0], [0.0]] within 1e-15
+    expect refused_values() == [[0.0], [0.0]] within 1e-15
+    expect refused_positions() == [0, 0]
+```
 
 The tests below take two steps in a history with equal scores. An active token at position 5 or 7 after position 7 in the same segment is refused, which leaves one slot used and returns a zero output. A token at position 8 is accepted and returns 2.5, the mean of the values 2 and 3, and a token at position 5 is accepted when it lies in another segment or is padding.
 
@@ -117,7 +158,7 @@ both banks. Thus a single cursor suffices for the entire collection.
 `empty_banks` allocates $g$ banks of capacity $n$. Each call to
 `append_banks` receives the projections of a single token with its
 length-one sequence axis intact and writes the same slot in every bank.
-A separate [assignment](banks.qvr.md) determines which heads read each bank. Unlike `append`, `append_banks` does not check that positions increase within a segment, because the compiled incremental step cannot branch on a reduction over the stored positions. The caller must ensure the ordering.
+A separate [assignment](banks.qvr.md) determines which heads read each bank. Unlike `append`, `append_banks` does not check that positions increase within a segment, because the compiled incremental step cannot branch on a reduction over the stored positions. `ordered_banks` is that check, the one `append` makes, read from a bank history; `transformers.block.checked_step` refuses an out-of-order token with it.
 
 ```qvr
 export family Banks[n : Nat, g : Nat, k : Nat, v : Nat] : Type = {keys : Real[Fin g, Fin n, Fin k], values : Real[Fin g, Fin n, Fin v], valid : Bool[Fin n], positions : Int[Fin n], segments : Int[Fin n], used : Int, cursor : Int, revision : Int}
@@ -131,6 +172,15 @@ export define empty_banks[n : Nat, g : Nat, k : Nat, v : Nat](revision : Int) : 
 
 define write_slot[n : Nat, g : Nat, d : Nat](old : Real[Fin g, Fin n, Fin d], new_row : Real[Fin g, Fin 1, Fin d], slot : Int) : Real[Fin g, Fin n, Fin d] !{} =
     return for b : Fin g, i : Fin n, j : Fin d. select(i == slot, new_row[b,0,j], old[b,i,j])
+
+# `append_banks` omits the ordering check of `append`. `Program.compile_tensor`,
+# which compiles the decoder's incremental step, refuses every tried form of
+# that check: the sum reduction of `increasing` ("unsupported tensor term
+# Reduction"), an `amax` over a masked comprehension ("expected a nonempty
+# static tensor") and a comparison of such a maximum ("unsupported primitive
+# lt_real"). Until it accepts one, the two histories differ in this check.
+export define ordered_banks[n : Nat, g : Nat, k : Nat, v : Nat](state : Banks[n,g,k,v], position : Int, segment : Int, active : Bool) : Bool !{} =
+    increasing[n](state.valid, state.segments, state.positions, position, segment, active)
 
 export define append_banks[n : Nat, g : Nat, k : Nat, v : Nat](state : Banks[n,g,k,v], revision : Int, key : Real[Fin g, Fin 1, Fin k], val : Real[Fin g, Fin 1, Fin v], position : Int, segment : Int, active : Bool, evict : Bool) : {state : Banks[n,g,k,v], accepted : Bool} !{} =
     let slot = state.cursor

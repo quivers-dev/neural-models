@@ -23,7 +23,9 @@ define step(mask : Mask, x : Stream) : Stream !{q,key,val,out,a,b,up,down} =
     let expand <- perform up.ask()
     let project <- perform down.ask()
     let assignment = [0,0,1,1]
-    B.decode[48,32,8,8,4,2,64](x,queries,keys,values,output,assignment,mask,attention_gain,mlp_gain,expand,project)
+    let heads : B.Attention[32,8,8,4,2] = {gain=attention_gain, query=queries, key=keys, value=values, out=output, assignment=assignment}
+    let ffn : B.FeedForward[32,64] = {gain=mlp_gain, up=expand, down=project}
+    B.decode[48,32,8,8,4,2,64](heads,ffn,x,mask)
 
 meta define expose(fields : Seq[SynLabeled]) : SynDecl !{} =
     let weights = TypeRecord(TypeRowClosed(fields))

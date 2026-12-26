@@ -13,9 +13,10 @@ its own, and the 16 coordinates per key give a scale factor of four.
 ```qvr
 import attention as A
 import neural.linear as N
-import neural_lm.next as L
+import transformers.decoder as L
 import parameterizations.readers as R
-import transformers.depth as D
+import std.data as D
+import std.weights as W
 import reasoning.control as C
 import reasoning.verification as V
 
@@ -47,13 +48,14 @@ define update(x : State, w : Matrix) : State !{} =
     let z <- N.project[1,16,16](x, w)
     return x + relu(z)
 
-define step(u : Unit, x : State) : State !{weights} =
+define step(x : State, u : Unit) : State !{weights} =
     let w <- perform weights.ask()
     update(x, w)
 
 define loop(x : State, w : Matrix, passes : Int) : State !{} =
     handle weights with R.reading[Matrix, State](w) in
-        D.repeat[Unit, State](step, unit, passes, x)
+        let passes_list <- D.replicate[Unit](passes, unit)
+        D.fold_left[Unit, State](step, x, passes_list)
 ```
 
 ## Conditioning on a relation
@@ -82,6 +84,26 @@ export define predict(ids : Int[Fin 3], relation : Int, conditioned : Bool, allo
     let logits <- L.readout[1,16,64](h, output)
     let p <- A.weights[1,64](logits, [allowed])
     return {attention=attention[0], gate=gate, hidden=h[0], logits=logits[0], probabilities=p[0]}
+```
+
+`word` states the distribution of the next word as a program: it draws one word per row from `Categorical` with the probabilities that `predict` returns, so a word the grammar does not allow has probability zero. `chance` reads the log probability of one word from the weight that `word` adds when that word is observed.
+
+```qvr
+#! The next word, drawn with the probabilities of the allowed words.
+export program word[m : Nat](probabilities : Real[Fin m, Fin 64]) : m -> m
+    observe y : m <- Categorical(probs=probabilities)
+    return y
+
+export word
+
+#! The log probability of one word under `word`.
+export define chance(probabilities : Real[Fin 64], id : Int) : Real !{} =
+    let (y, w) <- weighed(probabilities, id)
+    return weight_value(w)
+where
+    define weighed(p : Real[Fin 64], i : Int) : Int[Fin 1] * LogWeight !{} =
+        handle score with W.weigh in
+            word[1]([p], [i])
 ```
 
 ## Checking a claim

@@ -2,7 +2,7 @@ import attention as A
 import attention.cache as Cache
 import attention.positions as Pos
 import neural.normalization as N
-import neural_lm.next as LM
+import transformers.decoder as LM
 import transformers.block as B
 import transformers.depth as Depth
 
@@ -17,7 +17,7 @@ export family Block : Type = {q : Real[Fin 4, Fin 32, Fin 8], key : Keys, val : 
 export family Head : Type = {gain : Gain, word : Real[Fin 32, Fin 512], pointer : Real[Fin 32, Fin 32]}
 
 export define prefix(ids : Int[Fin 12], token : Real[Fin 512,Fin 32], position : Rows) : {x : Rows, graph : Memory, mask : Mask} !{} =
-    let embedding <- LM.embed[12,512,32](ids,token)
+    let embedding <- LM.embed[12,32,512](ids,token)
     let x = embedding + position
     let valid = for i : Fin 12. ids[i] != 0
     let all = for i : Fin 12. true
@@ -35,7 +35,9 @@ export define project(row : Row, graph : Memory, head : Head) : {word : Real[Fin
 export define regroup[g : Nat](x : Rows, mask : Mask, w : Block, source : Int[Fin g], assignment : Heads) : Rows !{} =
     let keys = for i : Fin g. w.key[source[i]]
     let values = for i : Fin g. w.val[source[i]]
-    B.decode[12,32,8,8,4,g,64](x,w.q,keys,values,w.out,assignment,mask,w.a,w.b,w.up,w.down)
+    let heads : B.Attention[32,8,8,4,g] = {gain=w.a, query=w.q, key=keys, value=values, out=w.out, assignment=assignment}
+    let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
+    B.decode[12,32,8,8,4,g,64](heads,ffn,x,mask)
 
 family Plane : Type = Real[Fin 12, Fin 8]
 
@@ -53,7 +55,8 @@ export define rotary(x : Rows, mask : Mask, w : Block, positions : Int[Fin 12]) 
     let banks = [0,1]
     let qs <- traverse(heads,i -> rotate(q[i],positions))
     let ks <- traverse(banks,i -> rotate(k[i],positions))
-    B.from_banks[12,12,32,8,8,4,2,64](x,qs,ks,v,w.out,[0,0,1,1],mask,w.b,w.up,w.down)
+    let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
+    B.from_banks[12,12,32,8,8,4,2,64](ffn,w.out,[0,0,1,1],x,qs,ks,v,mask)
 
 family PolicyInput : Type = {mask : Mask, weights : Block}
 
@@ -73,4 +76,6 @@ export define start[size : Nat](revision : Int) : Cache.Banks[size,2,8,8] !{} =
     Cache.empty_banks[size,2,8,8](revision)
 
 export define append[size : Nat](state : Cache.Banks[size,2,8,8], revision : Int, x : Row, w : Block, pos : Int, evict : Bool) : {state : Cache.Banks[size,2,8,8], accepted : Bool, output : Row} !{} =
-    B.step[size,32,8,8,4,2,64](state,revision,x,w.q,w.key,w.val,w.out,[0,0,1,1],pos,0,true,evict,w.a,w.b,w.up,w.down)
+    let heads : B.Attention[32,8,8,4,2] = {gain=w.a, query=w.q, key=w.key, value=w.val, out=w.out, assignment=[0,0,1,1]}
+    let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
+    B.step[size,32,8,8,4,2,64](state,revision,heads,ffn,x,pos,0,true,evict)

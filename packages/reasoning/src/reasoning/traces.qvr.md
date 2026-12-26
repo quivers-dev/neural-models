@@ -1,23 +1,12 @@
 # Behavior scores and replay
 
-A later scoring pass must be comparable with the policy that produced a trace. A trace stores each executed action with its log probability under
-the policy that selected it, and a singleton offer records a score of zero.
-An unchanged replay reproduces each old score and has ratio one. The current
-policy may assign the same actions different probabilities, but the action
-identities and the scoring convention still have to agree.
+A later scoring pass must be comparable with the policy that produced a trace. A trace stores each executed action with its log probability under the policy that selected it, and a singleton offer records a score of zero. An unchanged replay reproduces each old score and has ratio one. The current policy may assign the same actions different probabilities, but the action identities and the scoring convention still have to agree.
 
-`replay` compares newly scored events to a frozen record. It checks, in this
-order, the expected behavior snapshot, the protocol and scoring convention,
-the episode identity, and then the action sequence and its length, and it
-returns either the first `Mismatch` or one log ratio per action, the rescored
-log probability minus the recorded one. Each version string is an opaque
-identifier assigned by the caller, who must change the convention identifier
-when the mask, action space, tokenizer or sampling transform changes. The
-caller of `replay` is also responsible for reconstructing the state and
-action support without rerunning external operations. These checks
-establish only that the supplied scores correspond, position by position, to
-the recorded actions. `joint` sums the log probabilities of a list of events,
-and `ratio` exponentiates one log ratio.
+`replay` compares newly scored events to a frozen record. It checks, in this order, the expected behavior snapshot, the protocol and scoring convention, the episode identity, and then the action sequence and its length. It returns either the first `Mismatch` or one log ratio per action, the rescored log probability minus the recorded one.
+
+Each provenance string is an opaque identifier assigned by the caller, who must change the convention identifier when the mask, action space, tokenizer, or sampling transform changes. The caller of `replay` is also responsible for reconstructing the state and action support without rerunning external operations. These checks establish only that the supplied scores correspond, position by position, to the recorded actions.
+
+`joint` sums the log probabilities of a list of events, and `ratio` exponentiates one log ratio. All three operations are pure.
 
 ```qvr
 import std.data as D
@@ -75,7 +64,4 @@ export define ratio(log_ratio : Real) : Real !{} =
     return exp(log_ratio)
 ```
 
-The result of `replay` contains per-action log ratios. Exponentiating their
-sum gives a path ratio when every action has been matched. A loss that
-weights by a path ratio is a different objective from one that weights each
-action by its own ratio, and the choice between them is the caller's.
+The result of `replay` contains per-action log ratios, and exponentiating their sum gives a path ratio when every action has been matched. A loss that weights by a path ratio is a different objective from one that weights each action by its own ratio, and the choice between them is the caller's.

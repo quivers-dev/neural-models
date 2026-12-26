@@ -34,7 +34,7 @@ import native
 HERE = Path(__file__).resolve().parent
 PREFIX = [3, 9, 12, 0, 0, 0, 0, 0, 0, 1, 4, 5]
 GOAL = {"source": "Q15777", "target": "Q45575"}
-BUDGET = {"steps": 2, "emissions": 1, "branches": 3}
+BUDGET = {"steps": 2, "emissions": 1}
 BETA = 0.5
 RATE = 0.01
 PHRASES = ("was designed by", "was developed by")
@@ -100,7 +100,8 @@ class Policy:
         self.pair = evidence()
 
     def call(self, name, *args):
-        return self.program.run(name, *args, numbers=native.CPU).value
+        with native.differentiable():
+            return self.program.run(name, *args, numbers=native.CPU).value
 
     def read(self, scores):
         tree = self.call("search", scores, self.pair, BUDGET)

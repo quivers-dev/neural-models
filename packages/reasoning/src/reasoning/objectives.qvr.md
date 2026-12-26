@@ -1,13 +1,12 @@
 # Objectives over finite reasoning traces
 
-A training example may observe one trace, or only the answer common to several traces. The log loss for an observed trace, `supervised`, negates the
-sum of the log probabilities of its actions. The log loss for an observed
-answer, `marginal`, negates the logarithm of the total mass assigned to the
-paths whose termination satisfies the caller's predicate, and returns `None`
-when that mass is zero, since a zero answer mass has no finite loss. These
-objectives apply to the same finite model and differ in what they observe.
-`expectation` is the mass-weighted sum of a caller's value over the paths,
-of which the answer mass is the special case with an indicator value.
+A training example may observe one trace, or only the answer common to several traces. The log loss for an observed trace, `supervised`, negates the sum of the log probabilities of its actions. The log loss for an observed answer, `marginal`, negates the log probability of the paths whose termination satisfies the caller's predicate.
+
+The two losses apply to the same enumerated law and differ in what they observe. `expectation` is the mass-weighted sum of a caller's value over the paths.
+
+Suppose the only two paths to an answer have log probabilities of $-1000$ and $-1001$. Both probabilities round to zero in double precision, but the log probability of the answer is finite. `marginal` thus works in log space: it sums the log probabilities along each matching path, as recorded in its [events](traces.qvr.md), and combines the paths using [logsumexp](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#catalogue).
+
+`marginal` returns `None` when no path matches, since the answer then has no finite loss, and a matching empty trace contributes log probability zero. The calculation assumes finite trace scores and reads paths returned by [enumeration](control.qvr.md), whose events record every scored decision.
 
 ```qvr
 import std.data as D
@@ -27,39 +26,6 @@ where
         let amount <- value(next.outcome)
         return next.mass * amount + later
 
-export define marginal[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, paths : D.List[C.Path[A, Answer]]) : D.Option[Real] !{} =
-    let mass <- expectation[A, Answer](indicator, paths)
-    if mass > 0.0 then
-        return D.Some(-log(mass))
-    else
-        return D.None
-where
-    define indicator(outcome : C.Termination[Answer]) : Real !{} =
-        let matches <- observed(outcome)
-        return select(matches, 1.0, 0.0)
-```
-
-## An answer with very low probability
-
-Suppose the only two paths to an answer have log probabilities of
-$-1000$ and $-1001$. Both probabilities round to zero in double
-precision, so `marginal` returns `None`, but the log probability of the
-answer is finite.
-
-Use `trace_marginal` on paths returned by [enumeration](control.qvr.md)
-when every path starts with unit mass and its [events](traces.qvr.md)
-record every scored decision. It sums the log probabilities along
-each matching path and combines the results using
-[logsumexp](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/axes-and-order-statistics.md#catalogue).
-The result is the negative log probability of the answer, or `None` when no
-path matches. A matching empty trace contributes log probability zero. The
-calculation assumes finite trace scores and does not read the mass field.
-
-A caller may instead assign a mass to a path independently of its
-events. For such paths use `marginal`, which reads the mass field
-directly.
-
-```qvr
 define accumulate[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, total : D.Option[Real], path : C.Path[A, Answer]) : D.Option[Real] !{} =
     let matches <- observed(path.outcome)
     if matches then
@@ -72,7 +38,7 @@ define accumulate[A : Type, Answer : Type](observed : C.Termination[Answer] -> B
     else
         return total
 
-export define trace_marginal[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, paths : D.List[C.Path[A, Answer]]) : D.Option[Real] !{} =
+export define marginal[A : Type, Answer : Type](observed : C.Termination[Answer] -> Bool !{}, paths : D.List[C.Path[A, Answer]]) : D.Option[Real] !{} =
     let total <- D.fold_left[C.Path[A, Answer], D.Option[Real]](combine, D.None, paths)
     case total
         D.None =>
@@ -84,26 +50,15 @@ where
         accumulate[A, Answer](observed, sofar, path)
 ```
 
-
 ## A group of rewards and a clipped objective
 
-The caller groups rollouts from the same prompt. `advantages` accepts
-at least two rewards, centers them by their mean and scales them by the
-population standard deviation, except at zero variance, where the
-advantages are zero. This is the group-relative advantage of [Shao et al. (2024, §4.1)](https://arxiv.org/abs/2402.03300).
-With fewer than two rewards it returns `None`. It receives only the rewards
-chosen by the caller and assigns no implicit value to a refused check.
-Centering relative to the first reward preserves exact ties in floating point.
+The caller groups rollouts from the same prompt. `advantages` accepts at least two rewards, centers them by their mean, and scales them by the population standard deviation, except at zero variance, where the advantages are zero. The group-relative advantage of [Shao et al. (2024, §4.1.2)](https://doi.org/10.48550/arXiv.2402.03300) is the reward minus the group mean, divided by the group standard deviation. The use of the population standard deviation and the zero value at zero variance are conventions of this package.
 
-`clipped` evaluates one contribution to the clipped surrogate objective of
-[Schulman et al. (2017, §3, eq. (7))](https://arxiv.org/abs/1707.06347):
-the smaller of the advantage-weighted ratio and its clipped counterpart,
-negated so that the result is a loss. Its first argument is the log ratio
-for the selected unit, and the clipping radius must lie in $[0,1)$. For a radius outside this interval, `clipped` returns `None` whatever the advantage, as `advantages` and the two marginal losses do where they are undefined. The calculation chooses its active bound, the upper
-one for a positive advantage and the lower one for a negative advantage,
-before exponentiating the log ratio. Both conventions follow [the attached `lm` objective
-definitions](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/qvr_lm/objectives.py#L329-L480).
-A caller decides whether to average those units over actions, traces or prompts.
+With fewer than two rewards `advantages` returns `None`. It receives only the rewards chosen by the caller and assigns no implicit value to a refused check. It subtracts the first reward from every reward before it takes the mean, which preserves exact ties in floating point.
+
+`clipped` evaluates one contribution to the clipped surrogate objective of [Schulman et al. (2017, §3, eq. (7))](https://doi.org/10.48550/arXiv.1707.06347): the smaller of the advantage-weighted ratio and its clipped counterpart, negated so that the result is a loss. Its first argument is the log ratio for the selected unit, and this package requires the clipping radius to lie in $[0,1)$, a restriction of its own, since Schulman et al. treat the radius as a hyperparameter. For a radius outside this interval, `clipped` returns `None` whatever the advantage, as `advantages` and the marginal loss do where they are undefined.
+
+The calculation chooses its active bound, the upper one for a positive advantage and the lower one for a negative advantage, before exponentiating the log ratio. Both conventions follow [the objective definitions of the `lm` package](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/qvr_lm/objectives.py#L329-L480). A caller decides whether to average these contributions over actions, traces, or prompts.
 
 ```qvr
 define total(origin : Real, values : D.List[Real]) : Real !{} =
@@ -157,7 +112,7 @@ export define clipped(log_ratio : Real, advantage : Real, radius : Real) : D.Opt
                 return D.Some(-exp(select(log_ratio < lower, lower, log_ratio)) * advantage)
 ```
 
-The tests below check three refused radii, namely 1.5, −0.2 and 1, and the two values at a radius of zero. With a radius of zero both bounds on the log ratio are $\log 1 = 0$, so the ratio is clipped to one and the loss is the negated advantage: $-1$ for a ratio of 2 with advantage 1, and $1$ for a ratio of $1/2$ with advantage $-1$.
+The tests below check three refused radii, namely 1.5, −0.2, and 1, and the two values at a radius of zero. With a radius of zero both bounds on the log ratio are $\log 1 = 0$, so the ratio is clipped to one and the loss is the negated advantage: $-1$ for a ratio of 2 with advantage 1, and $1$ for a ratio of $1/2$ with advantage $-1$.
 
 ```qvr
 define refused(ratio : Real, advantage : Real, radius : Real) : Bool !{} =
@@ -187,10 +142,7 @@ test "a radius of zero clips the ratio to one" [numbers=float64] =
     expect accepted_loss(0.5, -1.0, 0.0) == 1.0 within 1e-12
 ```
 
-A caller doing training holds the old log probabilities, verifier
-rewards and group advantages fixed during the gradient. Differentiating
-through the current policy's scores then takes the derivative of the stated
-surrogate, and gives no gradient through a sampled action.
+A training caller holds the old log probabilities, verifier rewards, and group advantages fixed when it differentiates. Differentiating through the current policy's scores then gives the derivative of the stated surrogate and no gradient through a sampled action.
 
 ## References
 

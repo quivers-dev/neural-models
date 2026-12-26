@@ -30,10 +30,21 @@ define start(revision : Int) : History !{} =
     C.empty_banks[3,2,2,3](revision)
 
 define advance(state : History, revision : Int, x : Row, q : Q, key : K, val : V, out : O, assignment : Int[Fin 4], position : Int, segment : Int, active : Bool, evict : Bool, a : G, b : G, up : U, down : D) : {state : History, accepted : Bool, output : Row} !{} =
-    B.step[3,8,2,3,4,2,11](state,revision,x,q,key,val,out,assignment,position,segment,active,evict,a,b,up,down)
+    let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = key, value = val, out = out, assignment = assignment}
+    let ffn : B.FeedForward[8,11] = {gain = b, up = up, down = down}
+    B.step[3,8,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
+
+define checked(state : History, revision : Int, x : Row, q : Q, key : K, val : V, out : O, assignment : Int[Fin 4], position : Int, segment : Int, active : Bool, evict : Bool, a : G, b : G, up : U, down : D) : {state : History, accepted : Bool, output : Row} !{} =
+    let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = key, value = val, out = out, assignment = assignment}
+    let ffn : B.FeedForward[8,11] = {gain = b, up = up, down = down}
+    B.checked_step[3,8,2,3,4,2,11](state,revision,heads,ffn,x,position,segment,active,evict)
+
+define ordered(state : History, position : Int, segment : Int, active : Bool) : Bool !{} =
+    C.ordered_banks[3,2,2,3](state,position,segment,active)
 
 define read(x : Row, qs : Real[Fin 4, Fin 1, Fin 2], ks : Real[Fin 2, Fin 3, Fin 2], vs : Real[Fin 2, Fin 3, Fin 3], out : O, assignment : Int[Fin 4], mask : Bool[Fin 1, Fin 3], b : G, up : U, down : D) : Row !{} =
-    B.from_banks[1,3,8,2,3,4,2,11](x,qs,ks,vs,out,assignment,mask,b,up,down)
+    let feed : B.FeedForward[8,11] = {gain = b, up = up, down = down}
+    B.from_banks[1,3,8,2,3,4,2,11](feed,out,assignment,x,qs,ks,vs,mask)
 """
 
 
@@ -210,19 +221,134 @@ def test_projected_history(client):
     x, q, key, val, out, a, b, up, down = params
     assignment = torch.tensor([1, 0, 0, 1])
     mask = torch.tensor([[True, False, True]])
-    z = F.rms_norm(x, (8,), a, 1e-6)
-    values = (x[-1:], z[-1:] @ q, z @ key, z @ val, out, assignment, mask, b, up, down)
+
+    def values():
+        """Project the history afresh, so that each read has its own graph.
+
+        Returns
+        -------
+        tuple[torch.Tensor, ...]
+            The arguments of the client's ``read``.
+        """
+        z = F.rms_norm(x, (8,), a, 1e-6)
+        return (x[-1:], z[-1:] @ q, z @ key, z @ val, out, assignment, mask, b, up, down)
 
     def check(y):
+        """Compare a projected-history read with the PyTorch oracle.
+
+        Parameters
+        ----------
+        y : torch.Tensor
+            The read's output row.
+        """
         expected = oracle(params, assignment, mask.expand(3, -1))[-1:]
         compare(y, expected, params)
 
-    check(client.run("read", *values).value)
-    if hasattr(client, "compile_tensor"):
-        z = F.rms_norm(x, (8,), a, 1e-6)
-        read = client.compile_tensor("read")
-        check(
-            read(
-                x[-1:], z[-1:] @ q, z @ key, z @ val, out, assignment, mask, b, up, down
-            )
-        )
+    check(client.run("read", *values()).value)
+    check(client.compile_tensor("read")(*values()))
+
+
+def ordered(client, state, position, segment, active):
+    """Run the package's ordering check on the reference machine.
+
+    The compiled step cannot check the ordering itself, so a host checks it
+    with ``attention.cache.ordered_banks`` before each compiled call.
+
+    Parameters
+    ----------
+    client : quivers module
+        The loaded client.
+    state : quivers record
+        The bank history.
+    position, segment : int
+        The incoming token's position and segment.
+    active : bool
+        Whether the token is a real token rather than padding.
+
+    Returns
+    -------
+    bool
+        ``True`` when the step may run.
+    """
+    return bool(client.run("ordered", state, position, segment, active).value)
+
+
+def test_compiled_step(client):
+    params = leaves(2)
+    x, q, key, val, out, a, b, up, down = params
+    assignment = torch.tensor([1, 0, 0, 1])
+    history = client.run("start", 19).value
+    arguments = (history, 19, x[:1], q, key, val, out, assignment, 0, 1, True, False, a, b, up, down)
+    assert ordered(client, history, 0, 1, True)
+    advance = client.compile_tensor("advance")
+    compiled = advance(*arguments)
+    expected = oracle(params, assignment, torch.ones(2, 2, dtype=torch.bool).tril())[:1]
+    compare(compiled.field("output"), expected, params)
+    state = compiled.field("state")
+    assert ordered(client, state, 1, 1, True)
+    assert not ordered(client, state, 0, 1, True)
+    assert ordered(client, state, 0, 2, True)
+    assert ordered(client, state, 0, 1, False)
+
+
+def checked(client, state, params, i, assignment, position, segment=1, active=True):
+    """Run ``checked_step`` for row ``i`` on the reference machine.
+
+    Parameters
+    ----------
+    client : quivers module
+        The loaded client.
+    state : quivers record
+        The bank history.
+    params : tuple of torch.Tensor
+        The block's parameters, as ``leaves`` returns them.
+    i : int
+        The input row.
+    assignment : torch.Tensor
+        The bank of each head.
+    position, segment : int
+        The token's position and segment.
+    active : bool
+        Whether the token is a real token rather than padding.
+
+    Returns
+    -------
+    quivers record
+        The step's state, acceptance and output.
+    """
+    x, q, key, val, out, a, b, up, down = params
+    return client.run(
+        "checked", state, 19, x[i : i + 1], q, key, val, out, assignment,
+        position, segment, active, False, a, b, up, down,
+    ).value
+
+
+def test_checked_step_refuses_an_out_of_order_token(client):
+    """Refuse a repeated or earlier position in a segment, and pass every other step to ``step``.
+
+    Parameters
+    ----------
+    client : quivers module
+        The loaded client.
+    """
+    params = leaves(3)
+    assignment = torch.tensor([1, 0, 0, 1])
+    history = client.run("start", 19).value
+    first = checked(client, history, params, 0, assignment, 4)
+    plain = step(client, history, params, 0, assignment, 4)
+    assert first.field("accepted") and plain.field("accepted")
+    torch.testing.assert_close(first.field("output"), plain.field("output"), rtol=0.0, atol=0.0)
+    state = first.field("state")
+    for position in (4, 3):
+        refused = checked(client, state, params, 1, assignment, position)
+        assert not refused.field("accepted")
+        torch.testing.assert_close(refused.field("output"), torch.zeros(1, 8, dtype=torch.float64), rtol=0.0, atol=0.0)
+        for field in ("positions", "segments", "valid", "keys", "values"):
+            assert torch.equal(torch.as_tensor(refused.field("state").field(field)), torch.as_tensor(state.field(field)))
+        assert refused.field("state").field("cursor") == state.field("cursor")
+        assert step(client, state, params, 1, assignment, position).field("accepted")
+    later = checked(client, state, params, 1, assignment, 5)
+    assert later.field("accepted")
+    torch.testing.assert_close(later.field("output"), step(client, state, params, 1, assignment, 5).field("output"), rtol=0.0, atol=0.0)
+    assert checked(client, state, params, 1, assignment, 3, segment=2).field("accepted")
+    assert checked(client, state, params, 1, assignment, 3, active=False).field("accepted")

@@ -17,8 +17,8 @@ def test_answer_gradient_trains_shared_attention():
         ).requires_grad_()
 
     shared, output = owner(1, 3, 2), owner(3, 3)
-    run = program.run("decoder", shared, output, 2, 3, False, 3).value
-    alternate = program.run("decoder", shared, output, 2, 3, True, 3).value
+    run = program.run("decoder", shared, output, 2, 3, False).value
+    alternate = program.run("decoder", shared, output, 2, 3, True).value
     torch.testing.assert_close(run.field("exhausted"), alternate.field("exhausted"))
     x = shared.new_tensor([[2, 3, 1], [2, 3, 2], [2, 3, 3]])
     z = F.rms_norm(x, (3,), eps=1e-6)
@@ -36,5 +36,5 @@ def test_answer_gradient_trains_shared_attention():
     torch.testing.assert_close(actual, expected, rtol=1e-9, atol=1e-10)
     assert all(g.abs().max() > 0 for g in actual)
     after = [p.detach() - 0.001 * g for p, g in zip(owners, actual, strict=True)]
-    result = program.run("decoder", *after, 2, 3, False, 3).value
+    result = program.run("decoder", *after, 2, 3, False).value
     assert result.field("answer_loss") < run.field("answer_loss").detach()

@@ -26,28 +26,36 @@ SOURCE = """
 import neural.linear as L
 import transformers.block as B
 import neural_lm.next as N
+import transformers.decoder as T
 import lm.objectives as O
 import attention.cache as C
 
 define advance[n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](state : C.Banks[n,g,k,k], revision : Int, x : Real[Fin 1,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], position : Int, segment : Int, active : Bool, evict : Bool, a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : {state : C.Banks[n,g,k,k], accepted : Bool, output : Real[Fin 1,Fin d]} !{} =
-    B.step[n,d,k,k,h,g,f](state,revision,x,q,key,val,out,ix,position,segment,active,evict,a,b,up,down)
+    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
+    B.step[n,d,k,k,h,g,f](state,revision,heads,ffn,x,position,segment,active,evict)
 
 
 define prefill[n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin n,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin n,Fin d] !{} =
-    B.decode[n,d,k,k,h,g,f](x,q,key,val,out,ix,mask,a,b,up,down)
+    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
+    B.decode[n,d,k,k,h,g,f](heads,ffn,x,mask)
 
 define batch[m : Nat, n : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin m,Fin n,Fin d], q : Real[Fin h,Fin d,Fin k], key : Real[Fin g,Fin d,Fin k], val : Real[Fin g,Fin d,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin n,Fin n], a : Real[Fin d], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin m,Fin n,Fin d] !{} =
     let ids = for i : Fin m. i
-    traverse(ids, i -> B.decode(x[i],q,key,val,out,ix,mask,a,b,up,down))
+    let heads : B.Attention[d,k,k,h,g] = {gain=a, query=q, key=key, value=val, out=out, assignment=ix}
+    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
+    traverse(ids, i -> B.decode(heads,ffn,x[i],mask))
 
 define history[s : Nat, d : Nat, h : Nat, g : Nat, k : Nat, f : Nat](x : Real[Fin 1,Fin d], q : Real[Fin h,Fin 1,Fin k], key : Real[Fin g,Fin s,Fin k], val : Real[Fin g,Fin s,Fin k], out : Real[Fin h,Fin k,Fin d], ix : Int[Fin h], mask : Bool[Fin 1,Fin s], b : Real[Fin d], up : Real[Fin d,Fin f], down : Real[Fin f,Fin d]) : Real[Fin 1,Fin d] !{} =
-    B.from_banks[1,s,d,k,k,h,g,f](x,q,key,val,out,ix,mask,b,up,down)
+    let ffn : B.FeedForward[d,f] = {gain=b, up=up, down=down}
+    B.from_banks[1,s,d,k,k,h,g,f](ffn,out,ix,x,q,key,val,mask)
 
 define factors[r : Nat](x : Real[Fin 128,Fin 512], u : Real[Fin 512, Fin r], v : Real[Fin r,Fin 512]) : Real[Fin 128,Fin 512] !{} =
     L.factored[128,512,r,512](x,u,v)
 
 define score[n : Nat,d : Nat,v : Nat](x : Real[Fin n,Fin d], w : Real[Fin d,Fin v], target : Int[Fin n]) : Real[Fin n] !{} =
-    let logits <- N.readout[n,d,v](x,w)
+    let logits <- T.readout[n,d,v](x,w)
     N.aligned[n,v](logits,target)
 
 define supervised[n : Nat,d : Nat,v : Nat](x : Real[Fin n,Fin d], w : Real[Fin d,Fin v], target : Int[Fin n]) : Real[Fin n] !{} =

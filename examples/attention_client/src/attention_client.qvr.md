@@ -27,7 +27,7 @@ The [PyTorch scaled dot product attention specification](https://docs.pytorch.or
 underlies the independent numerical check, which uses its default scale and
 causal mask for a square score matrix.
 
-The `Reader` interface comes from
+The causal mask and the scaled softmax come from [`attention.visibility` and `attention.context`](../../../packages/attention/src/attention.qvr.md). The `Reader` interface comes from
 [`parameterizations.readers`](../../../packages/parameterizations/src/parameterizations/readers.qvr.md).
 The six requests in `layer` go to six separate instances, even when their
 result types coincide. The first head always runs. The branch that may run
@@ -36,6 +36,7 @@ it is taken.
 
 ```qvr
 import parameterizations.readers as Reader
+import attention as A
 
 family States : Type = Real[Fin 3, Fin 8]
 family Queries : Type = Real[Fin 3, Fin 2]
@@ -57,8 +58,8 @@ instance v0 : Reader.Reader[RightFactor]
 instance v1 : Reader.Reader[RightFactor]
 
 define attend(q : Queries, k : Queries, v : Values) : Values !{} =
-    let z = matmul(q, transpose(k)) / sqrt(2.0)
-    return [v[0], matmul(softmax(slice(z[1], 0, 2)), slice(v, 0, 2, axis=0)), matmul(softmax(z[2]), v)]
+    let mask <- A.visibility[3,3]([true, true, true], [true, true, true], [0, 0, 0], [0, 0, 0], [0, 1, 2], [0, 1, 2], true)
+    A.context[3,3,2,3](q, k, v, mask)
 
 define layer(x : States, second : Bool) : States !{q0,q1,wk,wv,wo0,wo1} =
     let a <- perform q0.ask()

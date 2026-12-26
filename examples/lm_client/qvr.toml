@@ -9,4 +9,6 @@ modules = ["lm_client"]
 [dependencies]
 neural_lm = { path = "../../packages/neural_lm" }
 transformers = { path = "../../packages/transformers" }
+neural = { path = "../../packages/neural" }
+parameterizations = { path = "../../packages/parameterizations" }
 lm = { path = "../../../../lm" }

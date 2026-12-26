@@ -897,7 +897,7 @@ function reasoning(source, data, highlight) {
       para(
         "Suppose instead that we know only that the answer must be Ritchie. We need to sum the probabilities of the two ways to get that answer before taking the negative logarithm. A third possibility is to maximize the expected reward for completing either path.",
       ) +
-      q("losses", "loss-chart", "R.trace_marginal R.expectation") +
+      q("losses", "loss-chart", "R.marginal R.expectation") +
       aside(
         "How do we map the same verdict to two training signals?",
         para(

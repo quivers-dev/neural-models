@@ -1,42 +1,5 @@
-syntax Networks
-    sorts
-        Net : object
-        Shape : object
-    constructors
-        Hidden : -> Shape
-        Scores : -> Shape
-        Block : -> Net
-        Readout : -> Net
-        Then : Net, Net -> Net
-        Twice : Net -> Net
-
-judgment TypeOf(t : Net in, ty : Shape in, result : Shape out)
-    rule block : |- TypeOf(Block, Hidden, Hidden)
-    rule head : |- TypeOf(Readout, Hidden, Scores)
-    rule seq : TypeOf(f, a, b), TypeOf(g, b, c) |- TypeOf(Then(f, g), a, c)
-    rule repeat : TypeOf(f, a, a) |- TypeOf(Twice(f), a, a)
-
-theory Loop
-    sorts P, X
-    operations
-        step : P, X -> X
-        twice : P, X -> X
-    equations
-        unfold : twice(p,x) = step(p,step(p,x))
-
-theory Stack
-    sorts P, X
-    operations
-        step : P, X -> X
-        stack : P, P, X -> X
-    equations
-        expand : stack(p,q,x) = step(q,step(p,x))
-
-view tie : Loop -> Stack
-    P => P
-    X => X
-    step => step
-    twice(p,x) => stack(p,p,x)
+import transformers.typing as Typing
+import parameterizations.models as Models
 
 object Step : FinSet 2
 

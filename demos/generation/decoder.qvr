@@ -3,8 +3,9 @@ import neural.linear as Linear
 import neural.normalization as Norm
 import attention as A
 import transformers.block as B
-import transformers.depth as Depth
-import neural_lm.next as LM
+import transformers.decoder as LM
+import neural_lm as Score
+import std.data as Data
 import reasoning.control as C
 import reasoning.verification as V
 
@@ -32,21 +33,25 @@ define visibility(ids : Tokens) : Mask !{} =
 
 define gqa(x : Stream, mask : Mask, w : Block) : Stream !{} =
     let assignment = [0,0,1,1]
-    B.decode[48,32,8,8,4,2,64](x,w.q,w.key,w.val,w.out,assignment,mask,w.a,w.b,w.up,w.down)
+    let heads : B.Attention[32,8,8,4,2] = {gain=w.a, query=w.q, key=w.key, value=w.val, out=w.out, assignment=assignment}
+    let ffn : B.FeedForward[32,64] = {gain=w.b, up=w.up, down=w.down}
+    B.decode[48,32,8,8,4,2,64](heads,ffn,x,mask)
 
 instance shared : R.Reader[Block]
 
-define step(mask : Mask, x : Stream) : Stream !{shared} =
+define step(x : Stream, mask : Mask) : Stream !{shared} =
     let w <- perform shared.ask()
     gqa(x,mask,w)
 
 define loop(x : Stream, mask : Mask, w : Block, passes : Int) : Stream !{} =
+    let masks <- Data.replicate[Mask](passes, mask)
     handle shared with R.reading[Block,Stream](w) in
-        Depth.repeat[Mask,Stream](step,mask,passes,x)
+        Data.fold_left[Mask,Stream](step,x,masks)
 
 export define requests(x : Stream, mask : Mask, w : Block, passes : Int) : Int !{} =
+    let masks <- Data.replicate[Mask](passes, mask)
     handle shared with R.counting[Block,Stream](w,0) in
-        Depth.repeat[Mask,Stream](step,mask,passes,x)
+        Data.fold_left[Mask,Stream](step,x,masks)
 
 define readout(hidden : Stream, graph : Graph, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
     let z <- Norm.rms[48,32](hidden,gain)
@@ -56,7 +61,7 @@ define readout(hidden : Stream, graph : Graph, gain : Gain, word : Projection, p
     return {word=words,copy=slots}
 
 export define forward(ids : Tokens, passes : Int, token : Real[Fin 512, Fin 32], position : Stream, w : Block, gain : Gain, word : Projection, pointer : Matrix) : Scores !{} =
-    let embedded <- LM.embed[48,512,32](ids,token)
+    let embedded <- LM.embed[48,32,512](ids,token)
     let x = embedded + position
     let graph = for i : Fin 9. x[i]
     let mask <- visibility(ids)
@@ -67,63 +72,10 @@ export define distribution(scores : Real[Fin 1,Fin 521], allowed : Bool[Fin 1,Fi
     A.weights[1,521](scores,allowed)
 
 export define plan_loss(scores : Real[Fin 2], target : Int) : Real !{} =
-    let logp <- LM.symbol[2](scores,target)
+    let logp <- Score.symbol[2](scores,target)
     return 0.0 - logp
 
-theory Copy
-    sorts Match
-    operations
-        miss : -> Match
-        licensed : Match, Match, Match -> Match
-    equations
-        wrong_source : licensed(miss,p,t) = miss
-        wrong_property : licensed(s,miss,t) = miss
-        wrong_target : licensed(s,p,miss) = miss
-
-theory Evidence
-    sorts Flag
-    operations
-        absent : -> Flag
-        both : Flag, Flag -> Flag
-    equations
-        left : both(absent,b) = absent
-        right : both(a,absent) = absent
-
-view witness : Copy -> Evidence
-    Match => Flag
-    miss => absent
-    licensed(s,p,t) => both(both(s,p),t)
-
-define absent() : Bool !{} =
-    return false
-
-define both(a : Bool, b : Bool) : Bool !{} =
-    return a && b
-
-model BooleanEvidence of Evidence
-    Flag = Bool
-    absent = absent
-    both = both
-
-model CopyEvidence = reduct BooleanEvidence along witness
-
-define licensed(s : Bool, p : Bool, t : Bool) : Bool !{} =
-    let pair <- both(s,p)
-    both(pair,t)
-
-model RuntimeEvidence of Copy
-    Match = Bool
-    miss = absent
-    licensed = licensed
-
-family Claim : Type = {source : String, relation : String, target : String}
+family Claim : Type = V.Claim
 
 export define verify(claim : Claim, edge : Claim, id : String) : V.Verdict !{} =
-    V.verify[Claim](match_edge,C.Answered(claim))
-where
-    define match_edge(c : Claim) : V.Verdict !{} =
-        let valid <- licensed(c.source == edge.source, c.relation == edge.relation, c.target == edge.target)
-        if valid then
-            return V.Accepted({reward=1.0,source=id})
-        else
-            return V.Rejected({reward=0.0,source=id})
+    V.matches(claim, edge, id)

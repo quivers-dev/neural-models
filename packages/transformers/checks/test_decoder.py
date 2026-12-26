@@ -14,8 +14,9 @@ ROOTS = tuple(
 
 CLIENT = """
 import attention.banks as A
+import neural.residual as R
+import parameterizations.models as M
 import transformers.block as B
-import transformers.depth as T
 import transformers.decoder as D
 import transformers as S
 import std.data as Std
@@ -27,22 +28,73 @@ family V : Type = Real[Fin 2, Fin 8, Fin 3]
 family O : Type = Real[Fin 4, Fin 3, Fin 8]
 family Params : Type = {q : Q, k : K, v : V, o : O}
 family G : Type = Real[Fin 8]
-define block(p : Params, x : X, mask : Bool[Fin 3,Fin 3], a : G, b : G, u : Real[Fin 8, Fin 4], w : Real[Fin 4, Fin 8]) : X !{} =
-    B.decode[3,8,2,3,4,2,4](x,p.q,p.k,p.v,p.o,[0,1,0,1],mask,a,b,u,w)
+family Up : Type = Real[Fin 8, Fin 4]
+family Down : Type = Real[Fin 4, Fin 8]
+family Layer : Type = B.Block[8,2,3,4,2,4]
+family Visible : Type = Bool[Fin 3, Fin 3]
+family Stream : Type = {rows : X, mask : Visible}
 
-define attend(p : Params, x : X) : X !{} =
-    let mask = for i : Fin 3, j : Fin 3. i >= j
-    A.grouped[3,3,8,8,2,3,8,4,2](x,x,p.q,p.k,p.v,p.o,[0,1,0,1],mask)
+define block(q : Q, k : K, v : V, o : O, assignment : Int[Fin 4], a : G, b : G, u : Up, w : Down, x : X, mask : Visible) : X !{} =
+    let heads : B.Attention[8,2,3,4,2] = {gain = a, query = q, key = k, value = v, out = o, assignment = assignment}
+    let ffn : B.FeedForward[8,4] = {gain = b, up = u, down = w}
+    B.decode[3,8,2,3,4,2,4](heads, ffn, x, mask)
+
+module Add : R.Combine
+    export family T : Type = Stream
+    export define zero() : Stream !{} =
+        let rows = for i : Fin 3, j : Fin 8. 0.0
+        let mask = for i : Fin 3, j : Fin 3. true
+        return {rows = rows, mask = mask}
+    export define combine(x : Stream, update : Stream) : Stream !{} =
+        return {rows = x.rows + update.rows, mask = x.mask}
+
+module Heads : M.Model
+    export family P : Type = B.Attention[8,2,3,4,2]
+    export family Input : Type = Stream
+    export family Output : Type = Stream
+    export define apply(p : B.Attention[8,2,3,4,2], x : Stream) : Stream !{} =
+        let a <- B.attend[3,8,2,3,4,2](p, x.rows, x.mask)
+        return {rows = a, mask = x.mask}
+
+module Feed : M.Model
+    export family P : Type = B.FeedForward[8,4]
+    export family Input : Type = Stream
+    export family Output : Type = Stream
+    export define apply(p : B.FeedForward[8,4], x : Stream) : Stream !{} =
+        let u <- B.feed[3,8,4](p, x.rows)
+        return {rows = u, mask = x.mask}
+
+module Block = M.Sequential(R.Residual(Add, Heads), R.Residual(Add, Feed))
+module Deep = M.Stack(Block)
+
+define composed(first : Layer, second : Layer, x : X, mask : Visible) : X !{} =
+    let y <- Deep.apply(Std.Cons(first, Std.Cons(second, Std.Nil)), {rows = x, mask = mask})
+    return y.rows
+
+module Attend : M.Model
+    export family P : Type = Params
+    export family Input : Type = X
+    export family Output : Type = X
+    export define apply(p : Params, x : X) : X !{} =
+        let mask = for i : Fin 3, j : Fin 3. i >= j
+        A.grouped[3,3,8,8,2,3,8,4,2](x,x,p.q,p.k,p.v,p.o,[0,1,0,1],mask)
+
+module Layers = M.Stack(Attend)
+module Tied = M.Twice(Attend)
+
 define independent(p : Params, q : Params, x : X) : X !{} =
-    T.stack[Params,X](attend,Std.Cons(p,Std.Cons(q,Std.Nil)),x)
+    Layers.apply(Std.Cons(p,Std.Cons(q,Std.Nil)),x)
 define tied(p : Params, x : X) : X !{} =
-    T.repeat[Params,X](attend,p,2,x)
+    Tied.apply(p,x)
+define tied_stack(p : Params, x : X) : X !{} =
+    let copies <- Std.replicate[Params](2, p)
+    Layers.apply(copies,x)
 define shared_banks(q1 : Q, q2 : Q, k : K, v : V, o1 : O, o2 : O, x : X) : X !{} =
     let p = {q=q1,k=k,v=v,o=o1}
     let s = {q=q2,k=k,v=v,o=o2}
     independent(p,s,x)
 
-define indexed(i : Int, x : Int) : Int !{} =
+define indexed(x : Int, i : Int) : Int !{} =
     return 10 * x + i
 define order(n : Int) : Int !{} =
     S.scheduled[Int](indexed,n,7)
@@ -112,6 +164,7 @@ def test_depth_owners(client):
             400,
         ),
         ("tied", [p], p, p, 240),
+        ("tied_stack", [p], p, p, 240),
     ]
     for name, args, first, second, count in variants:
         owners = list({id(v): v for v in (*first.values(), *second.values())}.values())
@@ -121,18 +174,89 @@ def test_depth_owners(client):
         check(actual, expected, owners + [x], seed)
 
 
-def test_block_and_readout(client):
-    gen = torch.Generator().manual_seed(91)
-    p = params(gen)
-    x, a, b, u, w = [leaf(shape, gen) for shape in ((3, 8), (8,), (8,), (8, 4), (4, 8))]
-    mask = torch.ones((3, 3), dtype=torch.bool).tril()
+def oracle_block(x, p, mask, a, b, u, w):
+    """Compute one decoder block with PyTorch.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Hidden rows of shape ``(3, 8)``.
+    p : dict[str, torch.Tensor]
+        Attention projections keyed by ``q``, ``k``, ``v`` and ``o``.
+    mask : torch.Tensor
+        Boolean visibility of shape ``(3, 3)``.
+    a, b : torch.Tensor
+        RMS normalization gains of the two branches.
+    u, w : torch.Tensor
+        Position-wise projections of shapes ``(8, 4)`` and ``(4, 8)``.
+
+    Returns
+    -------
+    torch.Tensor
+        The block's output rows.
+    """
     z = torch.nn.functional.rms_norm(x, (8,), a, 1e-6)
     y = x + attention(z, p, mask)
-    expected = y + torch.relu(torch.nn.functional.rms_norm(y, (8,), b, 1e-6) @ u) @ w
-    actual = client.run("block", p, x, mask, a, b, u, w).value
-    check(
-        actual, expected, list(p.values()) + [x, a, b, u, w], leaf((3, 8), gen).detach()
-    )
+    return y + torch.relu(torch.nn.functional.rms_norm(y, (8,), b, 1e-6) @ u) @ w
+
+
+def block_leaves(gen):
+    """Draw the parameters of one block.
+
+    Parameters
+    ----------
+    gen : torch.Generator
+        The random generator.
+
+    Returns
+    -------
+    tuple[dict[str, torch.Tensor], list[torch.Tensor]]
+        The attention projections and the gains and position-wise projections.
+    """
+    return params(gen), [leaf(shape, gen) for shape in ((8,), (8,), (8, 4), (4, 8))]
+
+
+def record(p, rest):
+    """Arrange one block's parameters as the record ``transformers.block.Block``.
+
+    Parameters
+    ----------
+    p : dict[str, torch.Tensor]
+        Attention projections keyed by ``q``, ``k``, ``v`` and ``o``.
+    rest : list[torch.Tensor]
+        The two gains and the two position-wise projections.
+
+    Returns
+    -------
+    dict[str, dict[str, torch.Tensor]]
+        The nested parameter record.
+    """
+    a, b, u, w = rest
+    return {
+        "left": {
+            "gain": a,
+            "query": p["q"],
+            "key": p["k"],
+            "value": p["v"],
+            "out": p["o"],
+            "assignment": torch.tensor([0, 1, 0, 1]),
+        },
+        "right": {"gain": b, "up": u, "down": w},
+    }
+
+
+def test_block_and_readout(client):
+    gen = torch.Generator().manual_seed(91)
+    p, (a, b, u, w) = block_leaves(gen)
+    x = leaf((3, 8), gen)
+    mask = torch.ones((3, 3), dtype=torch.bool).tril()
+    assignment = torch.tensor([0, 1, 0, 1])
+    arguments = (p["q"], p["k"], p["v"], p["o"], assignment, a, b, u, w, x, mask)
+    leaves = list(p.values()) + [x, a, b, u, w]
+    seed = leaf((3, 8), gen).detach()
+    compiled = client.compile_tensor("block")
+    for actual in (client.run("block", *arguments).value, compiled(*arguments)):
+        check(actual, oracle_block(x, p, mask, a, b, u, w), leaves, seed)
     e = leaf((5, 8), gen)
     ids = torch.tensor([2, 2, 4])
     check(
@@ -142,4 +266,29 @@ def test_block_and_readout(client):
         leaf((3, 5), gen).detach(),
     )
     assert client.run("order", 0).value == 7
+    assert client.run("order", -2).value == 7
     assert client.run("order", 3).value == 7012
+
+
+def test_composed_stack(client):
+    gen = torch.Generator().manual_seed(4410)
+    first, first_rest = block_leaves(gen)
+    second, second_rest = block_leaves(gen)
+    x = leaf((3, 8), gen)
+    mask = torch.tensor(
+        [[True, False, False], [True, True, False], [False, True, True]]
+    )
+    expected = oracle_block(
+        oracle_block(x, first, mask, *first_rest), second, mask, *second_rest
+    )
+    actual = client.run(
+        "composed", record(first, first_rest), record(second, second_rest), x, mask
+    ).value
+    leaves = [
+        *first.values(),
+        *first_rest,
+        *second.values(),
+        *second_rest,
+        x,
+    ]
+    check(actual, expected, leaves, leaf((3, 8), gen).detach())

@@ -4,25 +4,57 @@ A causal decoder assigns a probability to a string only once the probability of 
 
 ## Computing all next-symbol logits
 
-`logits` feeds the start marker followed by the observed tokens to a decoder block and applies a vocabulary readout at each position. During a full-sequence pass, the causal mask keeps each row independent of its later inputs. During incremental rescoring, the implementation recomputes the same allowed prefix from a padded sequence. See [Vaswani et al. (2017, §§3.1, 3.2.3 and 3.4)](https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=3).
+`logits` feeds the start marker followed by the observed tokens to a decoder block and applies a vocabulary readout at each position. The block is stated as `Model` instances: an attention branch and a position-wise branch, each a residual step `Residual(Add, ...)`, composed by `Sequential`, with the [block's](../../../packages/transformers/src/transformers/block.qvr.md) record families as parameters. The trained query projection enters the attention branch's record, and the other projections are fixed. During a full-sequence pass, the causal mask keeps each row independent of its later inputs. During incremental rescoring, the implementation recomputes the same allowed prefix from a padded sequence. See [Vaswani et al. (2017, §§3.1, 3.2.3 and 3.4)](https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf#page=3).
 
 ```qvr
 import std.data as D
 import lm.autoregressive as AR
+import neural.residual as R
 import neural_lm as LM
-import neural_lm.next as N
+import parameterizations.models as M
 import transformers.block as B
+import transformers.decoder as T
+
+family Rows : Type = Real[Fin 3, Fin 2]
+family Visible : Type = Bool[Fin 3, Fin 3]
+family Stream : Type = {rows : Rows, mask : Visible}
+
+module Add : R.Combine
+    export family T : Type = Stream
+    export define zero() : Stream !{} =
+        let rows = for i : Fin 3, j : Fin 2. 0.0
+        let mask = for i : Fin 3, j : Fin 3. true
+        return {rows = rows, mask = mask}
+    export define combine(x : Stream, update : Stream) : Stream !{} =
+        return {rows = x.rows + update.rows, mask = x.mask}
+
+module Heads : M.Model
+    export family P : Type = B.Attention[2,1,2,1,1]
+    export family Input : Type = Stream
+    export family Output : Type = Stream
+    export define apply(p : B.Attention[2,1,2,1,1], x : Stream) : Stream !{} =
+        let a <- B.attend[3,2,1,2,1,1](p, x.rows, x.mask)
+        return {rows = a, mask = x.mask}
+
+module Feed : M.Model
+    export family P : Type = B.FeedForward[2,1]
+    export family Input : Type = Stream
+    export family Output : Type = Stream
+    export define apply(p : B.FeedForward[2,1], x : Stream) : Stream !{} =
+        let u <- B.feed[3,2,1](p, x.rows)
+        return {rows = u, mask = x.mask}
+
+module Block = M.Sequential(R.Residual(Add, Heads), R.Residual(Add, Feed))
 
 export define logits(tokens : Int[Fin 3], table : Real[Fin 3, Fin 2], output : Real[Fin 2, Fin 3], query : Real[Fin 1, Fin 2, Fin 1]) : Real[Fin 3, Fin 3] !{} =
-    let x <- N.embed[3,3,2](tokens, table)
+    let x <- T.embed[3,2,3](tokens, table)
     let mask = [[true, false, false], [true, true, false], [true, true, true]]
-    let keys = [[[0.25], [-0.75]]]
     let identity = [[[1.0, 0.0], [0.0, 1.0]]]
     let gain = [1.0, 1.0]
-    let up = [[0.3], [-0.5]]
-    let down = [[0.17, -0.11]]
-    let states <- B.decode[3,2,1,2,1,1,1](x, query, keys, identity, identity, [0], mask, gain, gain, up, down)
-    N.readout[3,2,3](states, output)
+    let heads : B.Attention[2,1,2,1,1] = {gain=gain, query=query, key=[[[0.25], [-0.75]]], value=identity, out=identity, assignment=[0]}
+    let ffn : B.FeedForward[2,1] = {gain=gain, up=[[0.3], [-0.5]], down=[[0.17, -0.11]]}
+    let states <- Block.apply({left=heads, right=ffn}, {rows=x, mask=mask})
+    T.readout[3,2,3](states.rows, output)
 
 define initial_scores(tokens : Int[Fin 3], position : Int) : Real[Fin 3] !{} =
     let table = [[0.5, -0.8], [0.25, 0.2], [-0.4, 0.65]]
@@ -34,33 +66,29 @@ define initial_scores(tokens : Int[Fin 3], position : Int) : Real[Fin 3] !{} =
 
 ## Connecting a decoder to the language model
 
-`transition` implements the optional-token protocol of the attached scorer, in which a finite log score denotes positive probability and an absent score denotes zero. At the horizon there is one possible next event, the stop, with log probability zero. The stored prefix is in reading order, so row zero scores after the start marker and row one after the first token. The caller may use the public `logits` entry with different values of its three independent parameter tensors. [*A next-symbol model with explicit termination*, lm 0.3.0, “Prefix probability and string probability”](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/lm/autoregressive.qvr.md#prefix-probability-and-string-probability).
+`transition` implements the next-symbol protocol of the attached scorer through the package's [bounded event](../../../packages/neural_lm/src/neural_lm.qvr.md#the-next-symbol-protocol-of-lm), in which a finite log score denotes positive probability and an absent score denotes zero. The decoder reads the start marker and the prefix, and the row at the prefix's length scores the next event; once the prefix has two symbols, the horizon forces the stop. Positions after the prefix hold a padding ID that the causal mask hides from that row. The caller may use the public `logits` entry with different values of its three independent parameter tensors. [*A next-symbol model with explicit termination*, lm 0.3.0, “Prefix probability and string probability”](https://github.com/quivers-dev/lm/blob/90ee22c50db784ff2d669027fd835033df6b5019/lm/autoregressive.qvr.md#prefix-probability-and-string-probability).
 
 The three tests at the end of the block check, at the fixed weights of `initial_scores`, (i) that the empty prefix has mass one; (ii) that the stop ID has no mass as an ordinary symbol; and (iii) that the prefix mass of the one-symbol string `0` equals the sum of the masses of the three complete strings that begin with it.
 
 ```qvr
+define at(prefix : D.List[Int], i : Int) : Int !{} =
+    let item <- D.nth[Int](prefix, i)
+    case item
+        D.None =>
+            return 0
+        D.Some(a) =>
+            return a
+
+define inputs(prefix : D.List[Int]) : Int[Fin 3] !{} =
+    let first <- at(prefix, 0)
+    let second <- at(prefix, 1)
+    return [2, first, second]
+
 define transition(prefix : D.List[Int], token : D.Option[Int]) : D.Option[Real] !{} =
-    case prefix
-        D.Nil =>
-            let scores <- initial_scores([2, 0, 0], 0)
-            LM.event[3](scores, token, 2)
-        D.Cons(a, D.Nil) =>
-            if a < 0 || a > 1 then
-                return D.None
-            else
-                let scores <- initial_scores([2, a, 0], 1)
-                LM.event[3](scores, token, 2)
-        D.Cons(a, D.Cons(b, D.Nil)) =>
-            case token
-                D.None =>
-                    if a >= 0 && a <= 1 && b >= 0 && b <= 1 then
-                        return D.Some(0.0)
-                    else
-                        return D.None
-                D.Some(_) =>
-                    return D.None
-        _ =>
-            return D.None
+    let size <- D.length[Int](prefix)
+    let tokens <- inputs(prefix)
+    let scores <- initial_scores(tokens, min(size, 2))
+    LM.bounded[3](scores, token, 2, size, 2)
 
 define mass(word : D.List[Int], prefix : Bool) : Real !{} =
     if prefix then
@@ -77,17 +105,10 @@ define probability(score : D.Option[Real]) : Real !{} =
         D.Some(logp) =>
             return exp(logp)
 
+#! The mass of the first `count` of two symbols, for a count from zero to two.
 export define fixed_mass(first : Int, second : Int, count : Int, prefix : Bool) : Real !{} =
-    if count == 0 then
-        mass(D.Nil, prefix)
-    else
-        if count == 1 then
-            mass(D.Cons(first, D.Nil), prefix)
-        else
-            if count == 2 then
-                mass(D.Cons(first, D.Cons(second, D.Nil)), prefix)
-            else
-                return 0.0
+    let word <- D.take[Int](count, D.Cons(first, D.Cons(second, D.Nil)))
+    mass(word, prefix)
 
 test "an empty prefix has mass one" [numbers=float64] =
     expect fixed_mass(0, 0, 0, true) == 1.0 within 1e-12

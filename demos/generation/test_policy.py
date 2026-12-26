@@ -54,7 +54,7 @@ def test_control_and_evidence(experiment):
     swapped = dict(design=p["development"], development=p["design"])
     verdict = experiment.call("inspect", policy.GOAL, swapped, path.field("outcome"))
     assert verdict.fields[0].field("reward").item() == 0.0
-    for cap in ("steps", "branches", "emissions"):
+    for cap in ("steps", "emissions"):
         tree = experiment.call("search", x, p, dict(policy.BUDGET, **{cap: 0}))
         paths = policy.unpack(tree)
         assert sum(float(path.field("mass")) for path in paths) == pytest.approx(1.0)

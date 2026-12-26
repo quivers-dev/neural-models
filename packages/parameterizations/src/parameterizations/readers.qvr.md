@@ -1,10 +1,10 @@
 # Parameter readers
 
-Two calls with different inputs should be able to use the same parameter. A caller chooses a value once, binds it to a reader instance and runs the computation under that binding. Matija Pretnar's constant-input handler answers successive reads from one binding, and the parameter reader generalizes its string argument to an arbitrary value type. See [Pretnar (2015, §2.1.1)](https://www.eff-lang.org/handlers-tutorial.pdf#page=4).
+Two calls with different inputs should be able to use the same parameter. A caller chooses a value once, binds it to a reader instance, and runs the computation under that binding. The constant-input handler of [Pretnar (2015, §2.1.1)](https://doi.org/10.1016/j.entcs.2015.12.003) answers successive reads from one binding, and the parameter reader generalizes its string argument to an arbitrary value type.
 
-## Declaring an owner
+## Declaring a reader instance
 
-`Reader[A]` declares a single operation, `ask`, each request to which takes unit and returns a value of type `A`. To introduce an independent owner, declare an instance at the desired type. To share an owner, perform on the same instance in both computations. QVR records the nominal instance in the effect row, and so two instances remain distinct even when they have the same type. [Quivers 0.96.0, *Effects and handlers*, “Declare an interface”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#declare-an-interface).
+`Reader[A]` declares a single operation, `ask`, which takes unit and returns a value of type `A`. To introduce an independent reader instance, we declare one at the desired type, and to share an instance, we perform on it in both computations. QVR records the nominal instance in the effect row, and so two instances remain distinct even when they have the same type. See [Quivers, *Effects and handlers*, “Declare an interface”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#declare-an-interface).
 
 ```qvr
 export effect Reader[A : Type]
@@ -13,7 +13,7 @@ export effect Reader[A : Type]
 
 ## Binding a value
 
-`reading[A,B](value)` interprets a computation returning `B`: each request to the selected reader resumes exactly once with `value`, and the computation returns its original answer. Since the handler keeps its parameter throughout the continuation, two requests to that reader within the same binding receive the same value. A computation that needs two different values may request two separate instances. [Quivers 0.96.0, “Handler parameters”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-parameters).
+`reading[A,B](value)` interprets a computation returning `B`: each request to the selected reader resumes exactly once with `value`, and the computation returns its original answer. Since the handler keeps its parameter throughout the continuation, two requests to that reader within the same binding receive the same value. A computation that needs two different values may request two separate instances. See [Quivers, “Handler parameters”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-parameters).
 
 ```qvr
 export handler reading[A : Type, B : Type] for Reader[A] : B -> B with (value : A) [coverage=total, forwards=none, implementation=authored]
@@ -23,9 +23,9 @@ export handler reading[A : Type, B : Type] for Reader[A] : B -> B with (value : 
         resume(value)
 ```
 
-Handling one reader discharges that instance, while requests to another one remain available to the enclosing computation. This behavior corresponds to the propagation of unmatched requests in Pretnar's operational semantics, with the difference that QVR also distinguishes the two instances by name. [Pretnar (2015, §3, fig. 3)](https://www.eff-lang.org/handlers-tutorial.pdf#page=9) and [Quivers 0.96.0, “Handler options”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-options).
+Handling one reader discharges that instance, while requests to another one remain available to the enclosing computation. This behavior corresponds to the propagation of unmatched requests in Pretnar's operational semantics, with the difference that QVR also distinguishes the two instances by name. See [Pretnar (2015, §3, fig. 3)](https://doi.org/10.1016/j.entcs.2015.12.003) and [Quivers, “Handler options”](https://github.com/quivers-dev/quivers/blob/5779580e843978c196310c2edd26d91f0152b86e/docs/reference/qvr/effects-and-handlers.md#handler-options).
 
-The computation below requests `left`, then `right`, then `left` again, and writes the three answers as the digits of a decimal number. The row of `bind_left` shows in its type that `right` is still unhandled, and the two tests check that the first and third digits follow the left binding while the second follows the right.
+The computation below requests `left`, then `right`, then `left` again, and writes the three answers as the digits of a decimal number. The row of `bind_left` shows in its type that `right` is still unhandled, and the two tests check that the first and third digits follow the left binding while the second follows the right. The two properties then check, over drawn integers, that every request within one binding receives the bound value and that each reader's requests receive its own binding. The first is a property because the checker refuses an `effect_law` whose handler is generic in the interface's type parameter.
 
 ```qvr
 instance left : Reader[Int]
@@ -50,13 +50,29 @@ test "two uses share the left binding and the middle use sees the right binding"
 
 test "changing just the right binding changes only its position" =
     expect bind_both(3, 4) == 343
+
+# The law that every request within one binding receives the bound value is a
+# property over drawn values. An effect_law cannot state it for `reading`: the
+# checker refuses a law whose handler is generic in the interface's type
+# parameter, here `Reader[A]` against the instance's `Reader[Int]`.
+define asked_twice(value : Int) : Bool !{} =
+    handle left with reading[Int, Bool](value) in
+        let first <- perform left.ask()
+        let second <- perform left.ask()
+        return first == value && second == value
+
+property "every request within one binding receives the bound value" forall (value : Int) =
+    expect asked_twice(value)
+
+property "each reader's requests receive its own binding" forall (first : Int, second : Int) =
+    expect bind_both(first, second) == 100 * first + 10 * second + first
 ```
 
 ## Counting requests
 
-The declared row describes which readers a computation may use. A particular run may use one reader several times or skip it entirely. Pretnar makes the corresponding distinction for sets of operations. See [Pretnar (2015, §4)](https://www.eff-lang.org/handlers-tutorial.pdf#page=10).
+The declared row describes which readers a computation may use, while a particular run may use one reader several times or skip it entirely. [Pretnar (2015, §4)](https://doi.org/10.1016/j.entcs.2015.12.003) makes the corresponding distinction for sets of operations.
 
-`counting[A,B](value,initial)` gives each request its ordinary answer and increments its count. On return it produces the final count in place of the computation's answer, so setting `initial` to zero counts the requests for the selected instance on that run. As in Pretnar's parameter-passing example, the handler passes an accumulator through the continuation. See [Pretnar (2015, §2.1.3)](https://www.eff-lang.org/handlers-tutorial.pdf#page=5). The test counts the two `left` requests of the computation above and leaves the single `right` request uncounted.
+`counting[A,B](value,count)` gives each request its ordinary answer and increments its count. On return it produces the final count in place of the computation's answer, so setting `count` to zero counts the requests for the selected instance on that run. As in the parameter-passing example of [Pretnar (2015, §2.1.3)](https://doi.org/10.1016/j.entcs.2015.12.003), the handler passes an accumulator through the continuation. The test counts the two `left` requests of the computation above and leaves the single `right` request uncounted.
 
 ```qvr
 export handler counting[A : Type, B : Type] for Reader[A] : B -> Int with (value : A, count : Int) [coverage=total, forwards=none, implementation=authored]

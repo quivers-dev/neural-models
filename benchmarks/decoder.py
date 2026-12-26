@@ -33,7 +33,9 @@ define grouped(x : Real[Fin 16,Fin 64], q : Real[Fin 4,Fin 64,Fin 16], key : Rea
     A.grouped[16,16,64,64,16,16,64,4,2](x,x,q,key,val,out,indices,mask)
 
 define decode(x : Real[Fin 16,Fin 64], q : Real[Fin 4,Fin 64,Fin 16], key : Real[Fin 2,Fin 64,Fin 16], val : Real[Fin 2,Fin 64,Fin 16], out : Real[Fin 4,Fin 16,Fin 64], indices : Int[Fin 4], mask : Bool[Fin 16,Fin 16], a : Real[Fin 64], b : Real[Fin 64], up : Real[Fin 64,Fin 128], down : Real[Fin 128,Fin 64]) : Real[Fin 16,Fin 64] !{} =
-    B.decode[16,64,16,16,4,2,128](x,q,key,val,out,indices,mask,a,b,up,down)
+    let heads : B.Attention[64,16,16,4,2] = {gain=a, query=q, key=key, value=val, out=out, assignment=indices}
+    let ffn : B.FeedForward[64,128] = {gain=b, up=up, down=down}
+    B.decode[16,64,16,16,4,2,128](heads,ffn,x,mask)
 """
 
 

@@ -15,7 +15,7 @@ def test_sampled_policy_gradient_and_two_attempts():
         dtype=torch.float64,
         requires_grad=True,
     )
-    summary = program.run("learned", weights, 2, 3, False, True, 3).value
+    summary = program.run("learned", weights, 2, 3, False, True).value
     # One row per depth. Column order is refine, even, odd.
     features = weights.new_tensor([[2, 3, 0], [2, 3, 1], [2, 3, 2]])
     p = (features @ weights).softmax(1)

@@ -6,8 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Enumerate reasoning traces under step, emission and expansion limits, replay
-  a trace against its behavior policy, record verifier verdicts and compute
-  finite post-training objectives.
-- Compute the marginal loss from the log scores of matching traces with
-  `trace_marginal` when ordinary probabilities may round to zero.
+- State one reasoning path as a rollout with a choice effect, draw paths from it,
+  enumerate the same law under step and emission limits, replay a trace against
+  its behavior policy, record verifier verdicts and compute finite
+  post-training objectives.
+- Compute the marginal loss in log space from the scores of matching traces,
+  so that it stays finite when ordinary probabilities round to zero.

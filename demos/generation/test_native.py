@@ -104,16 +104,16 @@ def test_joint_mask_and_parallel_copy_slots(decoder, example):
 
 def test_evidence_transport_and_runtime_verdict(decoder):
     checked = decoder.program.theory_layer
-    obligations = checked.views["witness"].obligations
+    obligations = checked.views["reasoning.verification:witness"].obligations
     assert {o.equation.local for o in obligations} == {
         "wrong_source",
         "wrong_property",
         "wrong_target",
     }
     assert all(o.status == "established" and o.witness is not None for o in obligations)
-    transported = checked.models["CopyEvidence"]
+    transported = checked.models["reasoning.verification:CopyEvidence"]
     assert transported.construction == "reduct"
-    assert transported.model.tables == checked.models["RuntimeEvidence"].model.tables
+    assert transported.model.tables == checked.models["reasoning.verification:RuntimeEvidence"].model.tables
     edge = ("Q15777", "P287", "Q92604")
     for flags in itertools.product([False, True], repeat=3):
         claim = tuple(

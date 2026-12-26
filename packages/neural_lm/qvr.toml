@@ -1,11 +1,9 @@
 [package]
 name = "neural_lm"
 version = "0.1.0"
-description = "Score aligned vocabulary targets and explicit stop events from finite decoder states."
+description = "A next-symbol program with an explicit stop, its scores and its samples."
 quivers = ">=0.96"
 source = "src"
-modules = ["neural_lm", "neural_lm.next"]
+modules = ["neural_lm", "neural_lm.next", "neural_lm.strings"]
 examples = ["scores"]
 
-[dependencies]
-transformers = { path = "../transformers" }

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import torch
+from torch.overrides import TorchFunctionMode
 from quivers.dsl import loads
 from quivers.dsl.qiec_diagnostics import QiecDiagnosticError
 
@@ -33,6 +34,8 @@ define rms(x : X, g : G) : X !{} =
 
 module Add : R.Combine
     export family T : Type = X
+    export define zero() : X !{} =
+        return for i : Fin 2, j : Fin 3. 0.0
     export define combine(x : X, update : X) : X !{} =
         return x + update
 module Branch : M.Model
@@ -46,6 +49,18 @@ define skip(p : Real, x : X) : X !{} =
     Skip.apply(p,x)
 define skip_function(p : Real, x : X) : X !{} =
     N.residual[Real,X,X](Branch.apply, Add.combine, p, x)
+module Mix : M.Model
+    export family P : Type = Real[Fin 3, Fin 3]
+    export family Input : Type = X
+    export family Output : Type = X
+    export define apply(w : Real[Fin 3, Fin 3], x : X) : X !{} =
+        return relu(matmul(x, w))
+module Mixed = R.Residual(Add, Mix)
+module Twice = M.Sequential(Mixed, Mixed)
+define mixed(w : Real[Fin 3, Fin 3], x : X) : X !{} =
+    Mixed.apply(w, x)
+define twice(w : Real[Fin 3, Fin 3], v : Real[Fin 3, Fin 3], x : X) : X !{} =
+    Twice.apply({left = w, right = v}, x)
 """
 
 
@@ -89,6 +104,67 @@ def test_residual_forms_agree(client):
     x = torch.arange(6, dtype=torch.float64).reshape(2, 3)
     for entry in ("skip", "skip_function"):
         torch.testing.assert_close(client.run(entry, 2.0, x).value, 3 * x)
+
+
+def test_compiled_residual_instance(client):
+    """Compile ``Residual`` instances and compare them with the reference machine and PyTorch."""
+    x = torch.tensor([[1.0, -2.0, 0.5], [0.25, 3.0, -1.0]], dtype=torch.float64)
+    w = torch.tensor([[0.5, -1.0, 0.2], [0.3, 0.1, -0.4], [1.0, 0.7, 0.25]], dtype=torch.float64)
+    v = torch.tensor([[-0.2, 0.6, 1.1], [0.9, -0.3, 0.05], [0.4, 0.2, -0.8]], dtype=torch.float64)
+    one = x + torch.relu(x @ w)
+    compiled = client.compile_tensor("mixed")(w, x)
+    torch.testing.assert_close(compiled, client.run("mixed", w, x).value)
+    torch.testing.assert_close(compiled, one)
+    two = client.compile_tensor("twice")(w, v, x)
+    torch.testing.assert_close(two, client.run("twice", w, v, x).value)
+    torch.testing.assert_close(two, one + torch.relu(one @ v))
+
+
+class Shapes(TorchFunctionMode):
+    """Record the shape of every tensor a torch function returns."""
+
+    def __init__(self):
+        """Start with no recorded shapes."""
+        super().__init__()
+        self.shapes = []
+
+    def __torch_function__(self, func, types, args=(), kwargs=None):
+        """Call ``func`` and record the shape of a tensor result.
+
+        Parameters
+        ----------
+        func : Callable
+            The torch function called.
+        types : tuple
+            The tensor subclasses involved.
+        args : tuple
+            Positional arguments.
+        kwargs : dict | None
+            Keyword arguments.
+
+        Returns
+        -------
+        torch.Tensor | tuple
+            The function's result, unchanged.
+        """
+        result = func(*args, **(kwargs or {}))
+        if isinstance(result, torch.Tensor):
+            self.shapes.append(tuple(result.shape))
+        return result
+
+
+def test_factored_never_forms_the_full_matrix(client):
+    """``factored`` contracts the input with each factor and never forms the d by k product."""
+    x = torch.randn(2, 3, dtype=torch.float64)
+    a = torch.randn(3, 2, dtype=torch.float64)
+    b = torch.randn(2, 4, dtype=torch.float64)
+    compiled = client.compile_tensor("factor")
+    for run in (lambda: client.run("factor", x, a, b).value, lambda: compiled(x, a, b)):
+        with Shapes() as mode:
+            value = run()
+        torch.testing.assert_close(value, x @ a @ b)
+        assert (2, 2) in mode.shapes
+        assert (3, 4) not in mode.shapes
 
 
 def test_wrong_contracted_dimension():

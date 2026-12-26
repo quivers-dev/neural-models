@@ -2,7 +2,7 @@
 name = "solver"
 version = "0.1.0"
 description = "Arithmetic reasoning and graph traversal with symbolic and neural policies"
-quivers = ">=0.98"
+quivers = ">=0.99"
 source = "src"
 modules = ["solver", "solver.wikipedia"]
 

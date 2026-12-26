@@ -8,12 +8,12 @@ library also works with computations that have no neural components.
 
 ## Getting started
 
-Use Python 3.14 and Quivers 0.98 or later, as every member's manifest requires. From the workspace root, in a fresh environment, install it. PyTorch is a
+Use Python 3.14 and Quivers 0.99 or later to check the whole workspace. From the workspace root, in a fresh environment, install it. PyTorch is a
 Quivers dependency, and the host checks also use pytest. The language model
 client uses the additional dependency described under [Examples](#examples).
 
 ```sh
-python -m pip install 'quivers[layers]==0.98.0' pytest
+python -m pip install 'quivers[layers]==0.99.0' pytest
 qvr ci source --member attention_client
 ```
 
@@ -200,8 +200,7 @@ The generation cases start from the embedded history and relation
 vector. These measurements exclude string processing, search, the
 optimizer and the ordinary evaluator's trace.
 
-The pull request also checks the [Quivers 0.99 compiler candidate](.github/actions/setup-qvr/action.yml)
-against the same `transformers` sources. In that environment, use the
+With the same compiler, use the
 following command to compare two ways of evaluating a block of 128 rows
 of width 512. The first pair passes the branch parameters separately
 or as one nested record. The second pair adds the check on the order

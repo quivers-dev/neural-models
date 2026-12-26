@@ -1,9 +1,5 @@
 name: Set up Quivers
 description: Install the pinned Python, uv and Quivers test environment
-inputs:
-  candidate:
-    description: Check the next compiler against the published source syntax
-    default: "false"
 runs:
   using: composite
   steps:
@@ -17,19 +13,19 @@ runs:
     - name: Install Quivers and its atproto client
       shell: bash
       env:
-        CANDIDATE: ${{ inputs.candidate }}
         UV_TORCH_BACKEND: ${{ runner.os == 'Linux' && 'cpu' || 'auto' }}
       run: |
-        if [ "$CANDIDATE" = true ]; then
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
           source="$RUNNER_TEMP/quivers-candidate"
           git init --quiet "$source"
-          git -C "$source" fetch --quiet --depth=1 --no-tags https://github.com/quivers-dev/quivers ee1feb363c8bebf77fbac42bd041998974311dca
+          git -C "$source" fetch --quiet --depth=1 --no-tags https://github.com/quivers-dev/quivers f66803a82f814a7c10f2acb5e04b62059190dff0
           git -C "$source" checkout --quiet FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = f66803a82f814a7c10f2acb5e04b62059190dff0
           uv build --wheel --out-dir "$RUNNER_TEMP/quivers-wheel" "$source"
           wheels=("$RUNNER_TEMP"/quivers-wheel/quivers-*.whl)
           uv pip install "quivers[layers] @ file://${wheels[0]}" 'pytest==9.2.0'
         else
-          uv pip install 'quivers[layers]==0.98.0' 'pytest==9.2.0'
+          uv pip install 'quivers[layers]==0.99.0' 'pytest==9.2.0'
         fi
         uv pip install --no-deps 'qvr-lm @ git+https://github.com/quivers-dev/lm.git@90ee22c50db784ff2d669027fd835033df6b5019'
         uv pip check

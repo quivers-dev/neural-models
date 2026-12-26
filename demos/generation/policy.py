@@ -1,4 +1,4 @@
-"""Generate policy.json offline with Quivers 0.98.0.
+"""Generate policy.json offline with Quivers 0.99.0.
 
 Run OMP_NUM_THREADS=1 python policy.py from the demo directory. Set
 QVR_NEURAL_SOURCE as for native.py, and QVR_LM_SOURCE to the lm checkout

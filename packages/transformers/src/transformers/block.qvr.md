@@ -39,9 +39,9 @@ export define feed[n : Nat, w : Nat, f : Nat](p : FeedForward[nat_add(w, 1),f], 
 export define add[n : Nat, d : Nat](x : Real[Fin n, Fin d], update : Real[Fin n, Fin d]) : Real[Fin n, Fin d] !{} =
     return x + update
 
-# Keep the two branch arguments separate for clients compiled with Quivers
-# 0.98. The Block functor in transformers.models consumes the nested record
-# directly and passes each branch and its combination to neural.residual.
+# This entry accepts the branch arguments separately. The Block functor
+# in transformers.models consumes the nested record directly and passes
+# each branch and its combination to neural.residual.
 export define decode[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin n, Fin nat_add(w, 1)], mask : Bool[Fin n, Fin n]) : Real[Fin n, Fin nat_add(w, 1)] !{} =
     let a <- attend[n,w,k,v,h,g](heads, x, mask)
     let y <- add(x, a)
@@ -103,7 +103,7 @@ An accepted padding token, by contrast, occupies a slot, and its attention
 update vanishes while both residual paths remain active. A zero output can
 come from an accepted step as well as from a refusal.
 
-`checked_step` refuses an active token whose position is at or before a valid stored position of its segment, as `append` does. Otherwise it returns the result of `step`. A Quivers 0.98 client that compiles `step` must first run `C.ordered_banks` on the reference machine. The 0.99 compiler candidate can compile `checked_step` directly. In either case, the ordering check uses the positions and segments as they stood before the proposed append.
+`checked_step` refuses an active token whose position is at or before a valid stored position of its segment, as `append` does. Otherwise it returns the result of `step`. The compiler accepts `checked_step` directly. The ordering check uses the positions and segments as they stood before the proposed append.
 
 ```qvr
 export define checked_step[n : Nat, w : Nat, k : Nat, v : Nat, h : Nat, g : Nat, f : Nat](state : C.Banks[n,g,k,v], revision : Int, heads : Attention[nat_add(w, 1),k,v,h,g], ffn : FeedForward[nat_add(w, 1),f], x : Real[Fin 1, Fin nat_add(w, 1)], position : Int, segment : Int, active : Bool, evict : Bool) : {state : C.Banks[n,g,k,v], accepted : Bool, output : Real[Fin 1, Fin nat_add(w, 1)]} !{} =

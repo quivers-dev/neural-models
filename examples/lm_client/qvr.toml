@@ -2,7 +2,7 @@
 name = "lm_client"
 version = "0.1.0"
 description = "An autoregressive language model over a finite decoder with an explicit stop."
-quivers = ">=0.98"
+quivers = ">=0.99"
 source = "src"
 modules = ["lm_client"]
 

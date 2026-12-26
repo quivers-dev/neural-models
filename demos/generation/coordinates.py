@@ -2,7 +2,7 @@
 
 Run OMP_NUM_THREADS=1 python coordinates.py beside decoder.qvr. Select the
 Neural Models workspace with QVR_NEURAL_SOURCE if it lives elsewhere.
-Use the workspace's Quivers 0.98.0 environment.
+Use the workspace's Quivers 0.99.0 environment.
 
 The two restricted families are projections of the same trained model.
 Least squares uses float64 once, outside the learning graph. Each step

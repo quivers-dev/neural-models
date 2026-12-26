@@ -4,7 +4,7 @@ A decoder can give each layer its own parameters, share only its attention banks
 
 ## Getting started
 
-Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. Use Python 3.14 and Quivers 0.98.0. Before the first publication, run `qvr ci source --member transformers` from the [workspace root](../../README.md#development) to check this package against its dependencies.
+Use this library to apply a decoder block over a complete sequence or one token at a time, and to choose which applications of it share parameters. Use Python 3.14 and Quivers 0.99.0. Before the first publication, run `qvr ci source --member transformers` from the [workspace root](../../README.md#development) to check this package against its dependencies.
 
 Import `transformers.depth as T` to run a computation at fixed or adaptive depth. The [schedule example](src/transformers/examples/schedules.qvr.md) includes a complete transition and expected results.
 
@@ -21,7 +21,7 @@ The table below gives the contract of each public module.
 | [transformers.models](src/transformers/models.qvr.md) | State the residual steps, the block and the readout as `Model` functors over a signature `Shape` of dimensions. |
 | [transformers.typing](src/transformers/typing.qvr.md) | Write decoder schedules as terms and give each schedule's input and output shapes. |
 
-The normalized operations take `w` for a feature width of `w + 1`. A module matching `Normalized` chooses its normalization at that width. The caller provides a valid head-to-bank assignment, a mask and positive static dimensions for the decoder, and an autoregressive client must mask future positions. The block is pure, and the schedules have exactly the effects of the transition they are given. The incremental `step` refuses a stale revision or a full history by returning `accepted=false` with a zero output. `checked_step` also refuses an active token whose position does not exceed a stored position of its segment. In Quivers 0.98, run `attention.cache.ordered_banks` before invoking a compiled `step`. With the Quivers 0.99 candidate, compile `checked_step` to perform both operations in one call. The package makes no tokenizer or stop-symbol choice. The adaptive predicate is discrete, so a caller training a model around it chooses an objective appropriate for the decisions.
+The normalized operations take `w` for a feature width of `w + 1`. A module matching `Normalized` chooses its normalization at that width. The caller provides a valid head-to-bank assignment, a mask and positive static dimensions for the decoder, and an autoregressive client must mask future positions. The block is pure, and the schedules have exactly the effects of the transition they are given. The incremental `step` refuses a stale revision or a full history by returning `accepted=false` with a zero output. `checked_step` also refuses an active token whose position does not exceed a stored position of its segment. Compile `checked_step` to check the incoming positions and advance the cache in one call. The package makes no tokenizer or stop-symbol choice. The adaptive predicate is discrete, so a caller training a model around it chooses an objective appropriate for the decisions.
 
 ## Examples
 
@@ -37,7 +37,7 @@ From the workspace root, run `qvr ci source --member transformers`. Run `python 
 
 ## Versions
 
-Version 0.1.0 is in development against Quivers 0.98.0. Use the workspace checkout. The [changelog](CHANGELOG.md) records pending changes.
+Version 0.1.0 is in development against Quivers 0.99.0. Use the workspace checkout. The [changelog](CHANGELOG.md) records pending changes.
 
 ## License
 

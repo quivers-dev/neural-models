@@ -38,7 +38,22 @@ class TestPreview(unittest.TestCase):
         heldout = set(meta["data"]["heldout"]["entities"])
         self.assertTrue(RESERVED <= heldout)
         self.assertFalse(heldout.intersection(meta["data"]["train"]["entities"]))
-        self.assertEqual(evaluate(self.model, test, "cpu"), self.state["metrics"])
+        measured = evaluate(self.model, test, "cpu")
+        saved = self.state["metrics"]
+        self.assertEqual(measured.keys(), saved.keys())
+        for task, expected in saved.items():
+            actual = measured[task]
+            self.assertEqual(actual.keys(), expected.keys())
+            for metric, value in expected.items():
+                with self.subTest(task=task, metric=metric):
+                    # CPU kernels can sum float32 token losses in different
+                    # orders. Keep counts and all six accuracies exact.
+                    if metric == "nll":
+                        self.assertAlmostEqual(
+                            actual[metric], value, delta=torch.finfo(torch.float32).eps
+                        )
+                    else:
+                        self.assertEqual(actual[metric], value)
 
     @torch.no_grad()
     def test_causality(self):

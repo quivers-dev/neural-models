@@ -7,11 +7,9 @@ const path = require("node:path");
 
 const demo = path.resolve(__dirname, "..");
 const url = process.argv[2] || "http://127.0.0.1:8735/";
+const workspace = process.env.QVR_NEURAL_SOURCE || path.join(demo, "../..");
 const source = fs.readFileSync(
-  path.resolve(
-    process.env.QVR_NEURAL_SOURCE || path.join(demo, "../.."),
-    "examples/generation/src/generation.qvr.md",
-  ),
+  path.resolve(workspace, "examples/generation/src/generation.qvr.md"),
   "utf8",
 );
 assert.equal(source, fs.readFileSync(path.join(demo, "generation.txt"), "utf8"));
@@ -116,7 +114,13 @@ async function review(browser, width, height) {
   await sourceTabs.getByRole("tab", { name: "Readout" }).click();
   await page.locator('[data-code=predict] [data-name="L.readout"]').click();
   assert.match(await popup.textContent(), /export define readout/);
-  assert.match(await popup.textContent(), /neural_lm\/next.qvr.md/);
+  const decoder = "transformers/decoder.qvr.md";
+  const declaration = fs
+    .readFileSync(path.resolve(workspace, "packages/transformers/src", decoder), "utf8")
+    .split("\n")
+    .findIndex((line) => line.startsWith("export define readout["));
+  assert.ok(declaration >= 0);
+  assert.ok((await popup.textContent()).endsWith(`${decoder}:${declaration + 1}`));
   await popup.getByRole("button", { name: "Close definition" }).click();
   assert.equal(
     await page.locator("details.aside pre[data-file],details.aside pre[data-code]").count(),

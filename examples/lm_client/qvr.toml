@@ -1,0 +1,14 @@
+[package]
+name = "lm_client"
+version = "0.1.0"
+description = "An autoregressive language model over a finite decoder with an explicit stop."
+quivers = ">=0.99"
+source = "src"
+modules = ["lm_client"]
+
+[dependencies]
+neural_lm = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural_lm" }
+transformers = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/transformers" }
+neural = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/neural" }
+parameterizations = { version = "0.1.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/parameterizations" }
+lm = { version = "0.3.0", package = "@did:plc:f5ikyd5ukm7tugfwrqb5mbpq/lm" }

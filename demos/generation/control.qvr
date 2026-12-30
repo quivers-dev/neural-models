@@ -1,0 +1,72 @@
+import execution as E
+import parameterizations.readers as R
+
+effect Route
+    extra : E.Rows -> E.Rows
+
+instance route : Route
+
+family Answer : Type = Real[Fin 2]
+family Context : Type = {mask : E.Mask, block : E.Block, graph : E.Memory, head : E.Head}
+
+instance weights : R.Reader[Context]
+
+define step(x : E.Rows) : E.Rows !{weights} =
+    let c <- perform weights.ask()
+    E.regroup[2](x,c.mask,c.block,[0,1],[0,0,1,1])
+
+define plan(x : E.Rows) : Answer !{route,weights} =
+    let z <- perform route.extra(x)
+    let y <- step(z)
+    let c <- perform weights.ask()
+    let scores <- E.project([y[11]],c.graph,c.head)
+    return softmax([scores.copy[1],scores.copy[2]],axis=0)
+
+handler skip for Route : Answer -> Answer [coverage=total, forwards=none, implementation=authored]
+    return y =>
+        return y
+    extra(x : E.Rows) resumes 1 =>
+        resume(x)
+
+handler again for Route : Answer -> Answer [coverage=total, forwards=none, introduces=!{weights}, implementation=authored]
+    return y =>
+        return y
+    extra(x : E.Rows) resumes 1 =>
+        let z <- step(x)
+        resume(z)
+
+handler blend for Route : Answer -> Answer with (p : Real) [coverage=total, forwards=none, introduces=!{weights}, implementation=authored]
+    return y =>
+        return y
+    extra(x : E.Rows) resumes 1 =>
+        let z <- step(x)
+        resume((1.0 - p) * x + p * z)
+
+handler fork for Route : Answer -> Answer with (p : Real) [coverage=total, forwards=none, introduces=!{weights}, implementation=authored]
+    return y =>
+        return y
+    extra(x : E.Rows) resumes omega =>
+        let z <- step(x)
+        let a <- resume(x)
+        let b <- resume(z)
+        return (1.0 - p) * a + p * b
+
+export define short(x : E.Rows, c : Context) : Answer !{} =
+    handle weights with R.reading[Context,Answer](c) in
+        handle route with skip in
+            plan(x)
+
+export define looped(x : E.Rows, c : Context) : Answer !{} =
+    handle weights with R.reading[Context,Answer](c) in
+        handle route with again in
+            plan(x)
+
+export define hidden(x : E.Rows, c : Context, p : Real) : Answer !{} =
+    handle weights with R.reading[Context,Answer](c) in
+        handle route with blend(p) in
+            plan(x)
+
+export define answers(x : E.Rows, c : Context, p : Real) : Answer !{} =
+    handle weights with R.reading[Context,Answer](c) in
+        handle route with fork(p) in
+            plan(x)

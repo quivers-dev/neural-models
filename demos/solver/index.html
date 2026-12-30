@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>A tour of QVR for language model developers · Quivers</title>
+    <link rel="icon" href="quivers-mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono&amp;family=Source+Serif+4&amp;display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <script defer src="model.js"></script>
+    <script defer src="attention.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="https://quivers.dev/"
+          ><img
+            src="quivers-mark.svg"
+            width="38"
+            height="30"
+            alt=""
+          />Quivers</a
+        ><span>Neural models workspace</span
+        ><a href="#source" id="read">Full QVR source</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>A tour of QVR for language model developers</h1>
+      <p class="lead">
+        How much of a language model do we need to rewrite to change what it
+        learns from? We use Quivers’ typed programming language, QVR, to
+        define a decoder, share its weights across passes, and train it on
+        either a sequence of decisions or just the answer.
+      </p>
+      <section class="experiment">
+        <div class="program">
+          <h2>QVR <span>excerpts from solver.wikipedia</span></h2>
+          <p>
+            <a href="https://quivers.dev/reference/qvr/">QVR</a> is the typed
+            probabilistic programming language of Quivers. Here the same search
+            program gives us two different training objectives.
+          </p>
+          <pre><code id="libraries"></code></pre>
+          <fieldset>
+            <legend>Objective</legend>
+            <label
+              ><input type="radio" name="objective" value="route" checked />
+              Learn one route</label
+            >
+            <label
+              ><input type="radio" name="objective" value="goal" /> Learn the
+              answer</label
+            >
+          </fieldset>
+
+          <pre class="active-code"><code id="objective"></code></pre>
+          <p id="meaning"></p>
+          <div class="definitions">
+            <h3>Two links, one destination</h3>
+            <pre><code id="imports"></code></pre>
+            <p>
+              Two edges can have the same endpoints. Quivers keeps their
+              identities and relations in each search trace.
+            </p>
+            <pre><code id="enumerate"></code></pre>
+            <p>
+              The reasoning package enumerates paths through this graph. The
+              policy assigns each move a score from the decoder and a weight for
+              the relation.
+            </p>
+            <h3>Sharing parameters with a handler</h3>
+            <pre><code id="loop"></code></pre>
+            <p>
+              Each decoder step performs <code>weights.ask()</code>. The handler
+              outside the loop gives every pass the same parameters.
+              <a href="#source" id="full">Read the full program</a>
+            </p>
+          </div>
+        </div>
+        <div class="output">
+          <h2>One gradient step</h2>
+          <p>Can the model get from <a href="https://en.wikipedia.org/w/index.php?oldid=1392376268">Transformer</a>
+          to <a href="https://en.wikipedia.org/w/index.php?oldid=1392131935">Whale watching</a>
+          in six moves? Five routes through the graph below give the right answer.</p>
+          <div class="runtime">
+            <span id="runtime" role="status"></span
+            ><button id="rerun">Run again</button>
+          </div>
+          <p id="lesson" aria-live="polite"></p>
+          <figure>
+            <div id="graph"></div>
+            <figcaption id="outcome" aria-live="polite"></figcaption>
+          </figure>
+          <div class="intervention">
+            <label for="fact" class="edgeLabel">Edge</label
+            ><select id="fact" aria-label="Edge"></select
+            ><button id="toggle">Remove</button
+            ><button id="reset">Reset</button>
+          </div>
+          <p class="note" id="effect"></p>
+
+          <div id="proof"></div>
+          <p class="note">
+            Choose a row to inspect its edges. The columns give each route’s
+            probability before and after one gradient step. Every comparison
+            starts from the same model.
+          </p>
+        </div>
+      </section>
+      <section class="notes">
+        <details id="observations">
+          <summary>Debug the decoder</summary>
+          <label
+            >First click
+            <select id="first">
+              <option value="1">ChatGPT</option>
+              <option value="2">Google</option>
+            </select></label
+          >
+          <p id="explanation"></p>
+          <div class="steps">
+            <label for="passes">Pass</label
+            ><output id="number" for="passes"></output
+            ><input type="range" min="1" max="5" value="1" id="passes" /><button
+              id="next"
+            >
+              Next pass
+            </button>
+          </div>
+          <p id="comparison"></p>
+          <div id="matrix"></div>
+          <label class="training"
+            >Decoder update<input
+              type="range"
+              min="0"
+              max="40"
+              value="40"
+              id="updates" /><output for="updates" id="iteration"></output
+          ></label>
+          <p>
+            The block learns one lookup at a time on random permutations. We
+            freeze its 128 learned parameters and fit five weights on synthetic
+            forks. The slider replays earlier decoder checkpoints. The training
+            comparison above always uses the final checkpoint.
+          </p>
+          <p>
+            Each pass reads the available pairs of pages and adds a weighted
+            average of the changes in address to the current state. The next
+            pass receives the full vector. Its largest coordinate gives the page
+            shown here. A linear combination of the goal coordinates over all
+            five passes scores a possible move. The policy adds a separate
+            weight for its relation.
+          </p>
+        </details>
+        <details id="evidence">
+          <summary>Inspect the directed edges</summary>
+          <p>
+            Solid arrows follow links in English Wikipedia. The dashed arrows
+            follow Wikidata statements between the corresponding items. Each is
+            a separate move, even when its endpoints coincide. This selection
+            omits other links and shortcuts.
+          </p>
+          <div id="refs"></div>
+        </details>
+        <details id="source">
+          <summary>The QVR program</summary>
+          <label
+            >Show
+            <select id="excerpt">
+              <option value="loop">Sharing across passes</option>
+              <option value="observe">Attention and readout</option>
+              <option value="check">Checking paths</option>
+              <option value="all">Full QVR source</option>
+            </select>
+          </label>
+          <p id="explain"></p>
+          <pre tabindex="0" aria-label="QVR source"><code id="qvr"></code></pre>
+          <p>
+            When you start serve.py, Quivers evaluates this module on each
+            change. The static page uses recorded runs for all 1,024 subsets of
+            the ten edges. One stochastic gradient descent step of size one
+            changes the five readout coefficients and three relation weights.
+            The debugger separately replays the decoder in JavaScript. To
+            reproduce the results from the demo directory, run the following
+            commands.
+          </p>
+          <pre><code>cd ../../examples/solver
+qvr lock
+qvr fetch
+qvr build --offline
+cd ../../demos/solver
+python train.py
+node check.js
+python serve.py</code></pre>
+          <p id="versions"></p>
+          <p>
+            <a id="download" download="wikipedia.qvr">QVR source</a> ·
+            <a href="train.py" download>Training script</a> ·
+            <a href="serve.py" download>Local runner</a> ·
+            <a href="model.js" download>Weights and paths</a> ·
+            <a href="facts.json" download>Wikipedia links</a>
+          </p>
+          <p>
+            We selected and typed links from articles by
+            <a href="https://en.wikipedia.org/wiki/Wikipedia:Copyrights">English Wikipedia contributors</a>
+            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).
+            <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata statements</a>
+            are available under CC0. The graph links each edge to its source.
+          </p>
+        </details>
+      </section>
+      <noscript>This experiment requires JavaScript.</noscript>
+    </main>
+  </body>
+</html>

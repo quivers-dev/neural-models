@@ -1,0 +1,658 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --canvas: #f3f6fa;
+  --paper: #fff;
+  --ink: #1b2430;
+  --muted: #516075;
+  --faint: #dce3ec;
+  --rail: #a9b8cc;
+  --blue: #3157c8;
+  --pale: #e7edff;
+  --amber: #a05a14;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --serif: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #171c24;
+    --paper: #202732;
+    --ink: #edf1f6;
+    --muted: #a8b3c2;
+    --faint: #343e4c;
+    --rail: #657689;
+    --blue: #8fa9ff;
+    --pale: #283657;
+    --amber: #e1a66d;
+  }
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font:
+    16px/1.5 "IBM Plex Sans",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
+.wrap {
+  width: min(960px, 91%);
+  margin: auto;
+}
+header {
+  border-bottom: 1px solid var(--faint);
+}
+header div,
+.brand,
+.steps,
+.controls,
+.intervention,
+fieldset,
+.training {
+  display: flex;
+  align-items: center;
+}
+header div {
+  height: 63px;
+  gap: 22px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.brand {
+  margin-left: -5px;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-size: 21px;
+}
+#read {
+  margin-left: auto;
+}
+a,
+button {
+  color: var(--blue);
+  text-underline-offset: 0.19em;
+}
+header a {
+  text-decoration: none;
+}
+a:hover,
+button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+h1 {
+  text-wrap: balance;
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 600;
+  line-height: 1.09;
+  letter-spacing: -0.042em;
+  margin: 1em 0 0.38em;
+}
+p {
+  font: 18px/1.55 var(--serif);
+  max-width: 76ch;
+  margin: 0.85em 0 1.15em;
+}
+.lead {
+  text-wrap: pretty;
+  font-size: clamp(18px, 1.9vw, 21px);
+  max-width: 71ch;
+}
+figure {
+  margin: 2em 0 1.4em;
+  padding: 0;
+}
+.controls {
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 1em;
+}
+.steps,
+.training {
+  gap: 13px;
+}
+button,
+select,
+input {
+  font: inherit;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+button {
+  border: 0;
+  padding: 5px 0;
+  background: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+output {
+  font-family: var(--mono);
+  color: var(--blue);
+}
+input[type="range"] {
+  margin: 0;
+  width: clamp(95px, 18vw, 200px);
+  min-height: 30px;
+}
+#graph {
+  background: var(--paper);
+  border-block: 1px solid var(--faint);
+}
+#graph svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+#graph text {
+  fill: var(--ink);
+  font:
+    500 16px "IBM Plex Sans",
+    Arial,
+    sans-serif;
+}
+#graph .chosen text,
+#graph .weight {
+  fill: var(--blue);
+  font-weight: 600;
+}
+#graph .weight {
+  font: 14px var(--mono);
+}
+#graph .edge {
+  cursor: pointer;
+}
+#graph .edge:hover .line,
+#graph .edge:focus-visible .line {
+  stroke: var(--blue);
+}
+#graph .edge:focus-visible {
+  outline: none;
+}
+#graph .edge:focus-visible .hit {
+  stroke: var(--pale);
+}
+figcaption {
+  font-size: 17px;
+  padding: 14px 0 0;
+}
+strong {
+  font-weight: 600;
+}
+figcaption strong {
+  color: var(--blue);
+}
+.warn {
+  color: var(--amber);
+}
+.intervention {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+select {
+  border: 1px solid var(--rail);
+  padding: 6px 28px 6px 9px;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 3px;
+}
+fieldset {
+  border: 0;
+  gap: 18px;
+  padding: 0;
+  margin: 0 0 0 14px;
+}
+fieldset label {
+  cursor: pointer;
+  white-space: nowrap;
+}
+fieldset input {
+  margin: 0 4px 0 0;
+}
+legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.note {
+  font-size: 16px;
+  color: var(--muted);
+  min-height: 1.6em;
+  margin: 13px 0 1.6em;
+}
+.notes {
+  margin-bottom: 5em;
+}
+details {
+  border-top: 1px solid var(--faint);
+}
+summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+summary::marker {
+  color: var(--blue);
+  font-size: 13px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 19px;
+  overflow: auto;
+  color: #edf2f7;
+  background: #222d3b;
+  line-height: 1.65;
+  max-height: 32em;
+}
+code,
+td {
+  font: 14px/1.65 var(--mono);
+}
+table {
+  border-collapse: collapse;
+  text-align: right;
+  width: 100%;
+  margin: 1em 0;
+}
+td,
+th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--faint);
+}
+th {
+  font-weight: 500;
+}
+th:first-child {
+  text-align: left;
+}
+#matrix {
+  overflow: auto;
+}
+#refs {
+  display: flex;
+  gap: 0.45em 1.25em;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+#versions {
+  font: 14px var(--mono);
+}
+#proof p {
+  font:
+    16px/1.5 "IBM Plex Sans",
+    Arial,
+    sans-serif;
+  margin: 0.5em 0;
+}
+@media (max-width: 760px) {
+  .wrap {
+    width: 93%;
+  }
+  header div {
+    height: 51px;
+    gap: 12px;
+    font-size: 14px;
+  }
+  header .brand {
+    font-size: 19px;
+  }
+  .brand img {
+    width: 32px;
+  }
+  h1 {
+    margin-top: 0.8em;
+  }
+  .lead {
+    line-height: 1.43;
+  }
+  .steps,
+  .controls {
+    gap: 10px;
+  }
+  figure {
+    margin: 1.3em 0;
+  }
+  .controls {
+    padding-bottom: 11px;
+  }
+  fieldset {
+    margin: 0;
+    gap: 12px;
+  }
+  .intervention,
+  .controls {
+    font-size: 15px;
+  }
+  .intervention {
+    gap: 15px;
+  }
+  figcaption {
+    font-size: 16px;
+  }
+  #graph text {
+    font-size: 14px;
+  }
+  #graph .weight {
+    font-size: 12px;
+  }
+  th,
+  td {
+    padding: 5px;
+    font-size: 12px;
+  }
+  .training input {
+    flex: 1;
+  }
+  p {
+    font-size: 17px;
+  }
+}
+@media (max-width: 375px) {
+  header div span {
+    display: none;
+  }
+  fieldset {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .controls {
+    font-size: 14px;
+  }
+  .steps {
+    gap: 7px;
+  }
+}
+
+.inspected {
+  background: var(--pale);
+}
+#graph text {
+  font-size: 15px;
+}
+#graph .weight {
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  #graph text {
+    font-size: 13px;
+  }
+  #graph .weight {
+    font-size: 11px;
+  }
+  #fact {
+    max-width: 100%;
+  }
+  #first {
+    padding-right: 5px;
+  }
+}
+
+#fact {
+  max-width: min(100%, 440px);
+}
+.experiment {
+  margin: 1.8em 0;
+}
+.experiment fieldset {
+  margin: 0;
+}
+h2 {
+  font-size: 23px;
+  letter-spacing: -0.02em;
+}
+.experiment pre {
+  padding: 12px 15px;
+}
+#proof button {
+  text-align: left;
+}
+#proof th {
+  font-weight: 500;
+}
+#proof td {
+  font-size: 14px;
+}
+#proof .inspected button {
+  font-weight: 600;
+}
+#refs {
+  display: grid;
+}
+#reset {
+  margin-left: auto;
+}
+#toggle {
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  #proof td {
+    font-size: 12px;
+  }
+  .intervention {
+    gap: 10px;
+  }
+  #fact {
+    width: 100%;
+    font-size: 14px;
+  }
+  .intervention label {
+    display: none;
+  }
+  #reset {
+    margin-left: 1em;
+  }
+}
+
+.experiment figure {
+  margin-top: 1em;
+  margin-bottom: 1.1em;
+}
+.experiment pre {
+  margin-bottom: 0;
+}
+.experiment #lesson {
+  font: 17px/1.5 var(--serif);
+  max-width: 90ch;
+}
+#graph .edge:hover .line {
+  stroke-width: 4;
+}
+
+.wrap {
+  width: min(1420px, 94%);
+}
+h1 {
+  margin-top: 0.78em;
+  font-size: clamp(30px, 3vw, 42px);
+}
+.lead {
+  max-width: 92ch;
+  font-size: 19px;
+}
+.experiment {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  gap: 3.4%;
+  border-top: 1px solid var(--rail);
+  padding-top: 20px;
+}
+.experiment h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.program h2 span,
+.runtime {
+  color: var(--muted);
+  font: 14px var(--mono);
+}
+.runtime {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  min-height: 26px;
+  font-size: 13px;
+}
+.program p,
+.experiment #lesson {
+  margin: 10px 0 16px;
+  font: 16px/1.45 var(--serif);
+}
+.program h3 {
+  font-size: 17px;
+  margin: 1.25em 0 8px;
+}
+.program pre {
+  margin: 8px 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.program code {
+  font-size: clamp(12px, 1vw, 14px);
+  line-height: 1.5;
+}
+.program .active-code {
+  border-left: 3px solid var(--blue);
+  background: var(--pale);
+  padding: 8px 12px;
+}
+.keyword {
+  color: #ae5405;
+}
+.call {
+  color: #1650bd;
+  font-weight: 500;
+}
+#qvr .keyword {
+  color: #ffd293;
+}
+#qvr .call {
+  color: #96ceff;
+}
+.output #graph text {
+  font-size: 17px;
+}
+.output #graph text.weight {
+  font-size: 14px;
+}
+.output figcaption,
+.output .intervention,
+.program fieldset {
+  font-size: 15px;
+}
+.output #fact {
+  max-width: 65%;
+  padding-right: 4px;
+}
+.output #reset {
+  margin-left: auto;
+}
+.program fieldset {
+  padding-top: 2px;
+}
+.output .note {
+  font-size: 15px;
+}
+@media (prefers-color-scheme: dark) {
+  .keyword {
+    color: #ffd293;
+  }
+  .call {
+    color: #96ceff;
+  }
+}
+@media (max-width: 1050px) {
+  .experiment {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .program {
+    display: contents;
+  }
+  .program > * {
+    margin: 0 !important;
+  }
+  .program h3,
+  .program #loop,
+  .program h3 + pre,
+  .program h3 + pre + p {
+    order: 2;
+  }
+  .program #imports,
+  .program #enumerate {
+    white-space: pre-wrap;
+  }
+  .program code {
+    font-size: 13px;
+  }
+  .output #graph text {
+    font-size: 14px;
+  }
+  .output #graph text.weight {
+    font-size: 11px;
+  }
+  .output #fact {
+    max-width: 100%;
+  }
+}
+@media (max-width: 680px) {
+  header div span {
+    display: none;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .runtime {
+    font-size: 12px;
+  }
+  .experiment {
+    gap: 13px;
+  }
+  .program fieldset {
+    font-size: 14px;
+  }
+}
+
+.program .definitions h3 {
+  order: initial;
+}
+.program #libraries {
+  margin-bottom: 15px;
+}
+.output #lesson {
+  min-height: 3em;
+}
+.experiment button:disabled {
+  cursor: progress;
+}
+@media (max-width: 1050px) {
+  .definitions {
+    order: 2;
+  }
+  .program h2 {
+    margin-bottom: 0;
+  }
+  .program legend {
+    display: none;
+  }
+}
+@media (min-width: 1051px) {
+  .experiment {
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  }
+}

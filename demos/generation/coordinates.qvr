@@ -1,0 +1,178 @@
+# The trained model already shares each key/value bank between two heads.
+# See Ainslie et al. (2023), §2.2, Figure 2, p. 4896
+# https://aclanthology.org/2023.emnlp-main.298.pdf#page=2
+# Sharing queries or deriving them from keys is a further restriction here.
+import parameterizations.maps as Maps
+import parameterizations.models as Models
+import parameterizations.readers as R
+import decoder as D
+
+family Queries : Type = Real[Fin 4, Fin 32, Fin 8]
+family Banks : Type = Real[Fin 2, Fin 32, Fin 8]
+family Factors : Type = Real[Fin 4, Fin 8, Fin 8]
+family Pair : Type = {q : Queries, key : Banks}
+
+define pool(q : Queries) : Banks !{} =
+    return [(q[0]+q[1])/2.0,(q[2]+q[3])/2.0]
+
+define repeat_bank(u : Banks) : Queries !{} =
+    return [u[0],u[0],u[1],u[1]]
+
+define project(k : Banks, c : Factors) : Queries !{} =
+    return [matmul(k[0],c[0]),matmul(k[0],c[1]),matmul(k[1],c[2]),matmul(k[1],c[3])]
+
+# The logical request is the same in all three interpretations.
+instance query : R.Reader[Queries]
+instance keys : R.Reader[Banks]
+instance shared : R.Reader[Banks]
+instance coeff : R.Reader[Factors]
+
+define dense() : Pair !{query,keys} =
+    let q <- perform query.ask()
+    let k <- perform keys.ask()
+    return {q=q,key=k}
+
+handler tie for R.Reader[Queries] : Pair -> Pair [coverage=total, forwards=none, introduces=!{shared}, implementation=authored]
+    return result =>
+        return result
+    ask resumes 1 =>
+        let u <- perform shared.ask()
+        let q <- repeat_bank(u)
+        resume(q)
+
+handler depend for R.Reader[Queries] : Pair -> Pair [coverage=total, forwards=none, introduces=!{keys,coeff}, implementation=authored]
+    return result =>
+        return result
+    ask resumes 1 =>
+        let k <- perform keys.ask()
+        let c <- perform coeff.ask()
+        let q <- project(k,c)
+        resume(q)
+
+define tied() : Pair !{shared,keys} =
+    handle query with tie in
+        dense()
+
+define coupled() : Pair !{keys,coeff} =
+    handle query with depend in
+        dense()
+
+# A disabled branch leaves an owner in the row with zero requests.
+define blend(p : Pair, r : Pair, alpha : Real) : Pair !{} =
+    return {q=p.q+alpha*(r.q-p.q),key=p.key}
+
+define toward_tied(alpha : Real, enabled : Bool) : Pair !{query,keys,shared} =
+    let p <- dense()
+    if enabled then
+        let r <- tied()
+        blend(p,r,alpha)
+    else
+        return p
+
+define toward_coupled(alpha : Real, enabled : Bool) : Pair !{query,keys,coeff} =
+    let p <- dense()
+    if enabled then
+        let r <- coupled()
+        blend(p,r,alpha)
+    else
+        return p
+
+# Each entry eliminates the instance it names. The splice recovers the
+# fields of the record and applies the eliminator to them in row order.
+define bind_dense(q : Queries, k : Banks) : Pair !{} =
+    handle query with R.reading[Queries,Pair](q) in
+        handle keys with R.reading[Banks,Pair](k) in
+            dense()
+
+define bind_tied(u : Banks, k : Banks) : Pair !{} =
+    handle shared with R.reading[Banks,Pair](u) in
+        handle keys with R.reading[Banks,Pair](k) in
+            tied()
+
+define bind_coupled(k : Banks, c : Factors) : Pair !{} =
+    handle keys with R.reading[Banks,Pair](k) in
+        handle coeff with R.reading[Factors,Pair](c) in
+            coupled()
+
+define bind_toward_tied(q : Queries, k : Banks, u : Banks, alpha : Real, enabled : Bool) : Pair !{} =
+    handle shared with R.reading[Banks,Pair](u) in
+        handle query with R.reading[Queries,Pair](q) in
+            handle keys with R.reading[Banks,Pair](k) in
+                toward_tied(alpha,enabled)
+
+define bind_toward_coupled(q : Queries, k : Banks, c : Factors, alpha : Real, enabled : Bool) : Pair !{} =
+    handle coeff with R.reading[Factors,Pair](c) in
+        handle query with R.reading[Queries,Pair](q) in
+            handle keys with R.reading[Banks,Pair](k) in
+                toward_coupled(alpha,enabled)
+
+meta define arguments(fields : Seq[SynLabeled], rest : Seq[SynValue]) : Seq[SynValue] !{} =
+    case fields
+        SeqNil =>
+            return rest
+        SeqCons(LabeledType(label,_),tail) =>
+            let more <- arguments(tail,rest)
+            return SeqCons(ValueField(ValueVar("p"),label),more)
+
+meta define close(name : String, fields : Seq[SynLabeled], path : Bool) : SynDecl !{} =
+    let env = TypeRecord(TypeRowClosed(fields))
+    let pair = ([| {q : Real[Fin 4, Fin 32, Fin 8], key : Real[Fin 2, Fin 32, Fin 8]} |] : SynType)
+    let controls = SeqCons(Param("alpha",TypeName("Real")),SeqCons(Param("enabled",TypeName("Bool")),SeqNil))
+    let extra = SeqCons(ValueVar("alpha"),SeqCons(ValueVar("enabled"),SeqNil))
+    if path then
+        let inputs = SeqCons(Param("p",env),controls)
+        let args <- arguments(fields,extra)
+        let body = CompCall("bind_"+name,SeqNil,args)
+        return DeclComputation(name+"_run",SeqNil,inputs,pair,RowClosed(SeqNil),body)
+    else
+        let inputs = SeqCons(Param("p",env),SeqNil)
+        let args <- arguments(fields,SeqNil)
+        let body = CompCall("bind_"+name,SeqNil,args)
+        return DeclComputation(name+"_run",SeqNil,inputs,pair,RowClosed(SeqNil),body)
+
+$close("dense", declared_payloads(dense, R.Reader), false)
+$close("tied", declared_payloads(tied, R.Reader), false)
+$close("coupled", declared_payloads(coupled, R.Reader), false)
+$close("toward_tied", declared_payloads(toward_tied, R.Reader), true)
+$close("toward_coupled", declared_payloads(toward_coupled, R.Reader), true)
+
+# The same interpretations as ordinary maps of parameter spaces.
+module Tie : Maps.Map
+    export family Source : Type = {shared : Banks, keys : Banks}
+    export family Target : Type = Pair
+    export define read(p : Source) : Target !{} =
+        let q <- repeat_bank(p.shared)
+        return {q=q,key=p.keys}
+
+module Couple : Maps.Map
+    export family Source : Type = {keys : Banks, coeff : Factors}
+    export family Target : Type = Pair
+    export define read(p : Source) : Target !{} =
+        let q <- project(p.keys,p.coeff)
+        return {q=q,key=p.keys}
+
+family Frozen : Type = {ids : Int[Fin 48], token : Real[Fin 512, Fin 32], position : Real[Fin 48, Fin 32], val : Banks, out : Real[Fin 4, Fin 8, Fin 32], a : Real[Fin 32], b : Real[Fin 32], up : Real[Fin 32, Fin 64], down : Real[Fin 64, Fin 32], gain : Real[Fin 32], word : Real[Fin 32, Fin 512], pointer : Real[Fin 32, Fin 32]}
+
+module Planner : Models.Model
+    export family P : Type = Pair
+    export family Input : Type = Frozen
+    export family Output : Type = Real[Fin 2]
+    export define apply(p : P, x : Input) : Output !{} =
+        let block = {q=p.q,key=p.key,val=x.val,out=x.out,a=x.a,b=x.b,up=x.up,down=x.down}
+        let logits <- D.forward(x.ids,2,x.token,x.position,block,x.gain,x.word,x.pointer)
+        return [logits.copy[11,1],logits.copy[11,2]]
+
+module TiedPlan = Models.Reindex(Tie, Planner)
+module CoupledPlan = Models.Reindex(Couple, Planner)
+
+define plan(p : Pair, x : Frozen) : Real[Fin 2] !{} =
+    Planner.apply(p,x)
+
+define plan_tied(p : Tie.Source, x : Frozen) : Real[Fin 2] !{} =
+    TiedPlan.apply(p,x)
+
+define plan_coupled(p : Couple.Source, x : Frozen) : Real[Fin 2] !{} =
+    CoupledPlan.apply(p,x)
+
+define objective(logits : Real[Fin 2]) : Real !{} =
+    D.plan_loss(logits,1)
